@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f5f4f0">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.svg" type="image/svg+xml">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>向前 · Growth</title>
+<style>
+:root{--bg:#f5f4f0;--panel:#fff;--ink:#242720;--muted:#85877f;--line:#e9e8e1;--green:#567b65;--green2:#e8f0e9;--amber:#b58a51;--blue:#637e9e;--shadow:0 8px 30px rgba(38,42,34,.045);--radius:20px}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.55}
+button,input,textarea,select{font:inherit}button{cursor:pointer}
+.app{max-width:1180px;margin:auto;padding:22px 22px 100px}
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px}
+.brand{display:flex;align-items:center;gap:12px}.logo{width:42px;height:42px;border-radius:14px;background:#dfe9df;display:grid;place-items:center;color:#46634f;font-weight:800;font-size:20px}.brand h1{font-size:20px;margin:0;letter-spacing:.04em}.brand small{display:block;color:var(--muted);font-size:10px;letter-spacing:.18em}
+.header-actions{display:flex;gap:8px;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:white;color:var(--ink);padding:9px 13px;border-radius:12px;font-size:12px}.btn.primary{background:var(--green);border-color:var(--green);color:#fff}.btn.ghost{background:transparent}.btn.danger{color:#a35b52}
+.nav{display:flex;gap:6px;overflow:auto;padding:5px;background:#ebeae4;border-radius:14px;margin-bottom:20px;scrollbar-width:none}
+.nav button{white-space:nowrap;border:0;background:transparent;color:#74766f;padding:10px 15px;border-radius:10px;font-size:12px}.nav button.active{background:white;color:var(--ink);box-shadow:0 2px 8px #0000000a;font-weight:650}
+.view{display:none}.view.active{display:block}
+.grid{display:grid;grid-template-columns:1.35fr 1fr;gap:16px}.grid.equal{grid-template-columns:1fr 1fr}.card{background:var(--panel);border:1px solid #eeede7;border-radius:var(--radius);padding:19px;box-shadow:var(--shadow);min-width:0}
+.card h2,.card h3{margin:0 0 12px}.card h2{font-size:17px}.card h3{font-size:14px}.muted{color:var(--muted)}.tiny{font-size:11px;color:var(--muted)}.eyebrow{font-size:10px;letter-spacing:.15em;color:var(--muted);text-transform:uppercase}
+.hero{background:#e8eee6;border:1px solid #e1e9df;border-radius:24px;padding:24px;display:flex;justify-content:space-between;gap:20px;align-items:center;margin-bottom:16px}.hero h2{font-size:25px;line-height:1.25;margin:7px 0}.hero p{color:#657467;margin:0;max-width:520px}.hero-date{text-align:right;color:#637968;min-width:100px}.hero-date strong{font-size:30px;display:block}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}.stat{background:white;border:1px solid var(--line);border-radius:16px;padding:14px}.stat strong{display:block;font-size:23px;margin:4px 0}.stat span{font-size:11px;color:var(--muted)}
+.progress{height:8px;background:#eeeee9;border-radius:20px;overflow:hidden}.progress i{display:block;height:100%;background:var(--green);border-radius:20px;transition:width .25s}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}.stack{display:grid;gap:10px}.task{display:flex;align-items:flex-start;gap:11px;padding:12px 0;border-bottom:1px solid #f0efe9}.task:last-child{border-bottom:0}.check{appearance:none;width:19px;height:19px;border:1.5px solid #c8ccc4;border-radius:6px;margin:2px 0 0;flex:none;cursor:pointer}.check:checked{background:var(--green);border-color:var(--green)}.check:checked:after{content:"✓";display:block;color:white;font-size:13px;text-align:center;line-height:17px}.task.done .task-title{text-decoration:line-through;color:#9b9d95}.task-title{font-weight:600}.task-meta{font-size:11px;color:var(--muted);margin-top:3px}
+.pill{font-size:10px;padding:4px 8px;border-radius:20px;background:#f1f1ed;color:#74766f;white-space:nowrap}.pill.green{background:#e8f0e9;color:#52735d}.pill.amber{background:#f5eee3;color:#9b7545}
+.field{display:grid;gap:5px;margin:10px 0}.field label{font-size:11px;color:#72756d}.field input,.field textarea,.field select{width:100%;border:1px solid var(--line);border-radius:11px;padding:10px 11px;background:#fff;color:var(--ink);outline:none}.field textarea{min-height:90px;resize:vertical}.field input:focus,.field textarea:focus,.field select:focus{border-color:#9db4a1}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.subject{border:1px solid var(--line);border-radius:15px;padding:14px}.subject h3{margin:0 0 5px}.subject .subline{font-size:11px;color:var(--muted);margin-bottom:10px}
+.barline{display:flex;justify-content:space-between;font-size:11px;margin:8px 0 5px}
+.section-head{display:flex;justify-content:space-between;align-items:center;margin:2px 0 12px}.section-head h2{font-size:18px;margin:0}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}.day{background:#f7f7f3;border-radius:10px;text-align:center;padding:8px 2px;min-height:56px;font-size:10px;color:var(--muted)}.day b{display:block;color:var(--ink);font-size:13px;margin:4px 0}.day.hit{background:#e7efe7;color:#55745d}
+.notice{padding:12px 14px;border-radius:13px;background:#f7f2e9;color:#826b49;font-size:11px;line-height:1.6}
+.empty{padding:24px;text-align:center;color:var(--muted);font-size:12px}
+.modal{position:fixed;inset:0;background:#1e241e66;display:none;align-items:center;justify-content:center;padding:18px;z-index:10}.modal.open{display:flex}.modal-box{background:white;border-radius:20px;padding:20px;width:min(560px,100%);max-height:90vh;overflow:auto;box-shadow:0 20px 70px #0002}.modal-box h2{margin:0 0 12px}
+footer{text-align:center;color:#a0a198;font-size:10px;margin:30px 0 0}
+@media(max-width:760px){.app{padding:15px 13px 90px}.grid,.grid.equal{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}.hero{padding:19px}.hero h2{font-size:21px}.header-actions .btn{padding:8px 9px}.card{padding:16px}.two{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+ <div class="brand"><div class="logo">向</div><div><h1>向前 <span style="font-weight:400;color:#85877f">· Growth</span></h1><small>BUILD YOURSELF, STEP BY STEP</small></div></div>
+ <div class="header-actions"><button class="btn" id="notifyBtn">开启提醒</button><button class="btn" id="exportBtn">备份数据</button></div>
+</header>
+<nav class="nav" id="nav">
+ <button class="active" data-view="home">今日</button><button data-view="plan">备考计划</button><button data-view="review">每日复盘</button><button data-view="think">观点判断</button><button data-view="monthly">月度总结</button><button data-view="settings">计划与设置</button>
+</nav>
+<section class="view active" id="home">
+ <div class="hero"><div><div class="eyebrow">YOUR NEXT STEP</div><h2 id="greeting">今天，向前一点点。</h2><p>不需要每天完美，只需要持续留下真实的行动。</p></div><div class="hero-date"><strong id="dateNum">--</strong><span id="dateText">--</span></div></div>
+ <div class="stats">
+  <div class="stat"><span>今日完成</span><strong id="todayDone">0/0</strong><span>今日任务</span></div>
+  <div class="stat"><span>总打卡天数</span><strong id="totalDays">0</strong><span>有记录的日期</span></div>
+  <div class="stat"><span>本月完成率</span><strong id="monthRate">0%</strong><span>按任务打卡计算</span></div>
+  <div class="stat"><span>连续行动</span><strong id="streak">0</strong><span>天</span></div>
+ </div>
+ <div class="grid">
+  <div class="card"><div class="section-head"><h2>今日行动</h2><span class="pill green" id="todayLabel">执业兽医备考</span></div><div class="row" style="margin-bottom:8px"><span class="tiny">今日任务进度</span><b id="taskPercent">0%</b></div><div class="progress"><i id="todayBar" style="width:0%"></i></div><div id="todayTasks" class="stack" style="margin-top:8px"></div><button class="btn" style="width:100%;margin-top:10px" onclick="openAddTask()">＋ 添加今日任务</button></div>
+  <div class="stack">
+   <div class="card"><h2>本周节奏</h2><div class="week" id="week"></div><div class="tiny" style="margin-top:10px">完成任意一项计划任务，即记为当天有行动。</div></div>
+   <div class="card"><h2>今日提醒</h2><div class="field"><label>每日提醒时间</label><input id="reminderTime" type="time" value="20:30"></div><button class="btn primary" id="saveReminder">保存提醒时间</button><p class="tiny">提醒依赖浏览器通知权限；本地网页需保持打开。关闭浏览器或系统休眠时，不能保证准时提醒。</p></div>
+  </div>
+ </div>
+</section>
+<section class="view" id="plan">
+ <div class="section-head"><h2>执业兽医 · 备考计划</h2><button class="btn" onclick="openAddTask()">＋ 自定义任务</button></div>
+ <div class="notice" style="margin-bottom:14px"><b>考试时间说明：</b>2027年正式公告尚未发布。当前按2026年官方考试框架建立备考计划，暂以2027年7月考试季为规划窗口；正式日期、报名时间、专业目录和考试大纲发布后，请以中国兽医网及当年公告为准。可在「计划与设置」中调整目标日期。</div>
+ <div class="card" style="margin-bottom:14px"><div class="row"><div><div class="eyebrow">TARGET EXAM</div><h2 style="margin:4px 0">兽医全科类</h2><div class="tiny">目标考试季：2027年7月（暂定窗口）</div></div><div style="text-align:right"><strong id="countdown" style="font-size:25px">—</strong><div class="tiny">距离规划日期</div></div></div><div class="field"><label>个人目标考试日期（公告发布后修改）</label><input id="examDate" type="date"></div><div class="tiny">四门科目：基础、预防、临床、综合应用。2026年官方安排每门100道题、100分、每门60分钟，闭卷机考。2027年以新公告为准。</div></div>
+ <div class="grid equal" id="subjects"></div>
+ <div class="card" style="margin-top:14px"><h2>阶段安排</h2><div id="phases" class="stack"></div></div>
+ <div class="card" style="margin-top:14px"><h2>每周建议节奏</h2><div class="two"><div><b>工作日 / 上课日</b><p class="tiny">每天1.5–2小时：主科知识学习、章节题、错题回忆。</p></div><div><b>周末</b><p class="tiny">每天2–3小时：阶段测验、病例思路整理、整周复盘。</p></div></div><p class="tiny">如课程、实习或身体状态影响学习，按实际时间缩放，不通过熬夜补进度。</p></div>
+</section>
+<section class="view" id="review">
+ <div class="section-head"><h2>每日复盘</h2><span class="pill">记录真实，不打分人格</span></div>
+ <div class="grid equal">
+  <div class="card"><h2>今天的复盘</h2><div class="field"><label>今天真正完成了什么？</label><textarea id="revDone" placeholder="写具体行动和成果……"></textarea></div><div class="field"><label>今天遇到的困难 / 错误是什么？</label><textarea id="revHard" placeholder="例如：寄生虫生活史混淆、复习时容易分心……"></textarea></div><div class="field"><label>我认为原因是什么？</label><textarea id="revWhy" placeholder="区分知识不足、计划不合理、时间不足等……"></textarea></div><div class="field"><label>明天最重要的一件事</label><textarea id="revNext" placeholder="写一个明确、可执行的动作……"></textarea></div><button class="btn primary" id="saveReview">保存今日复盘</button><span class="tiny" id="reviewSaved"></span></div>
+  <div class="card"><h2>复盘原则</h2><div class="stack"><div class="subject"><b>事实</b><p class="tiny">今天做了什么？用具体行为描述。</p></div><div class="subject"><b>原因</b><p class="tiny">问题出在哪里？避免直接评价“我很差”。</p></div><div class="subject"><b>调整</b><p class="tiny">明天改变一个变量，不推翻整个计划。</p></div></div><h3 style="margin-top:18px">历史复盘</h3><div id="reviewHistory" class="stack"></div></div>
+ </div>
+</section>
+<section class="view" id="think">
+ <div class="section-head"><h2>观点判断训练</h2><button class="btn" id="newPrompt">换一个练习题</button></div>
+ <div class="grid equal">
+  <div class="card"><div class="eyebrow">THINK CLEARLY</div><h2 id="thinkPrompt">“每天学习时间越长，成绩一定越好。”</h2><div class="field"><label>1. 这是事实、观点，还是推测？</label><select id="thinkType"><option value="">请选择</option><option>事实</option><option>观点</option><option>推测</option><option>需要更多信息</option></select></div><div class="field"><label>2. 支持这个观点的依据是什么？</label><textarea id="thinkEvidence" placeholder="有哪些证据？"></textarea></div><div class="field"><label>3. 它忽略了哪些条件？</label><textarea id="thinkGap" placeholder="例如学习效率、基础、方法、休息……"></textarea></div><div class="field"><label>4. 如何低成本验证？</label><textarea id="thinkTest" placeholder="设计一个可以观察结果的小实验……"></textarea></div><button class="btn primary" id="saveThink">保存判断记录</button></div>
+  <div class="card"><h2>判断力训练提示</h2><div class="stack"><div class="subject"><b>不要急着相信</b><p class="tiny">观点说得有道理，不代表证据充分。</p></div><div class="subject"><b>寻找缺失条件</b><p class="tiny">适用对象、时间范围、成本和例外情况是什么？</p></div><div class="subject"><b>尝试验证</b><p class="tiny">把“大概有效”变成可观察、可比较的结果。</p></div></div><h3 style="margin-top:18px">我的判断记录</h3><div id="thinkHistory" class="stack"></div></div>
+ </div>
+</section>
+<section class="view" id="monthly">
+ <div class="section-head"><h2>月度总结</h2><input type="month" id="monthPick" style="border:1px solid var(--line);border-radius:10px;padding:8px;background:white"></div>
+ <div class="stats"><div class="stat"><span>完成任务</span><strong id="mDone">0</strong><span>项</span></div><div class="stat"><span>计划任务</span><strong id="mTotal">0</strong><span>项</span></div><div class="stat"><span>打卡天数</span><strong id="mDays">0</strong><span>天</span></div><div class="stat"><span>完成率</span><strong id="mRate">0%</strong><span>任务完成率</span></div></div>
+ <div class="grid equal"><div class="card"><h2>本月回顾</h2><div class="field"><label>本月最重要的进步</label><textarea id="mProgress" placeholder="……"></textarea></div><div class="field"><label>反复出现的问题</label><textarea id="mProblem" placeholder="……"></textarea></div><div class="field"><label>下个月要做的调整</label><textarea id="mAdjust" placeholder="……"></textarea></div><button class="btn primary" id="saveMonth">保存月度总结</button></div><div class="card"><h2>本月趋势</h2><div id="monthDays" class="week" style="grid-template-columns:repeat(7,1fr)"></div><p class="tiny">绿色日期表示当天至少完成一项任务。统计只反映记录，不代表个人价值。</p><div id="monthSaved" class="tiny"></div></div></div>
+</section>
+<section class="view" id="settings">
+ <div class="section-head"><h2>计划与设置</h2></div>
+ <div class="grid equal">
+  <div class="card"><h2>导入 AI 计划</h2><p class="tiny">把下面的提示词发给AI，让它输出符合格式的JSON，再粘贴导入。导入后会加入任务列表，不会覆盖现有记录。</p><button class="btn" id="copyPrompt">复制AI计划生成提示词</button><div class="field"><label>粘贴计划JSON</label><textarea id="importText" placeholder='{"planName":"我的新计划","tasks":[{"title":"复习动物病理学","category":"执业兽医","date":"2027-01-05","minutes":45,"repeat":"daily"}]}' style="min-height:150px"></textarea></div><button class="btn primary" id="importBtn">导入计划</button><div class="tiny" id="importMsg"></div></div>
+  <div class="card"><h2>自定义目标与提醒</h2><div class="field"><label>当前主目标名称</label><input id="goalName" value="执业兽医资格考试备考"></div><div class="field"><label>每日提醒时间</label><input id="settingTime" type="time" value="20:30"></div><div class="field"><label>每日计划学习时长（分钟）</label><input id="studyMinutes" type="number" min="15" max="600" value="120"></div><button class="btn primary" id="saveSettings">保存设置</button><hr style="border:0;border-top:1px solid var(--line);margin:18px 0"><h3>数据管理</h3><p class="tiny">数据默认保存在当前浏览器本地。清理浏览器数据可能导致记录丢失，请定期备份JSON。</p><button class="btn" id="exportBtn2">导出备份JSON</button> <button class="btn danger" id="resetBtn">清空本地数据</button></div>
+ </div>
+ <div class="card" style="margin-top:14px"><h2>关于本地提醒与后续扩展</h2><ul class="tiny" style="padding-left:18px;line-height:2"><li>当前版本是本地网页应用，数据保存在本机浏览器，不需要账号或服务器。</li><li>浏览器通知需要用户授权；网页打开时可检查提醒。完全关闭浏览器后的后台准时提醒，取决于浏览器、系统和安装方式，不能保证。</li><li>如需更可靠的手机桌面提醒，后续可升级为PWA并配置Service Worker；Android上建议通过本机局域网/localhost方式安装，单纯双击HTML的能力有限。</li><li>后续可以增加AI接口、课程资料库、错题本、番茄钟、周计划、云同步等模块。</li></ul></div>
+ <div class="card" style="margin-top:14px"><h2>官方信息与考试范围</h2><p class="tiny">基础：与临床实践相关的基本理论和法律法规；预防：常发、多发动物疫病及人畜共患病；临床：常见、多发普通病的诊断和治疗；综合应用：重大疾病处置、防控与治疗。细分知识点以当年官方考试大纲为准。</p><p class="tiny">官方入口：中国兽医网 cadc.net.cn。请以考试当年全国执业兽医资格考试委员会公告为准。</p></div>
+</section>
+<footer>向前 · Growth — 你的行动记录，由你自己掌握。<br>数据仅保存在此浏览器本地；请定期导出备份。</footer>
+</div>
+<div class="modal" id="taskModal"><div class="modal-box"><div class="row"><h2>添加任务</h2><button class="btn" onclick="closeModal()">关闭</button></div><div class="field"><label>任务名称</label><input id="newTaskTitle" placeholder="例如：复习动物生理学"></div><div class="two"><div class="field"><label>所属分类</label><select id="newTaskCategory"><option>执业兽医·基础</option><option>执业兽医·预防</option><option>执业兽医·临床</option><option>执业兽医·综合应用</option><option>思维训练</option><option>个人成长</option><option>其他</option></select></div><div class="field"><label>日期</label><input id="newTaskDate" type="date"></div></div><div class="two"><div class="field"><label>预计分钟</label><input id="newTaskMinutes" type="number" value="30" min="5"></div><div class="field"><label>重复方式</label><select id="newTaskRepeat"><option value="once">仅当天</option><option value="daily">每天</option><option value="weekly">每周</option></select></div></div><button class="btn primary" style="width:100%" id="addTaskBtn">保存任务</button></div></div>
+<script>
+const KEY='xiangqian_growth_v1';
+const today=()=>new Date().toISOString().slice(0,10);
+const monthNow=()=>today().slice(0,7);
+const defaultData={
+ settings:{goalName:'执业兽医资格考试备考',reminderTime:'20:30',studyMinutes:120,examDate:'2027-07-01'},
+ tasks:[
+  {id:'b1',title:'基础科目：学习一个知识单元',category:'执业兽医·基础',date:today(),minutes:45,repeat:'daily',done:[]},
+  {id:'b2',title:'预防科目：复习疫病知识 / 做题',category:'执业兽医·预防',date:today(),minutes:35,repeat:'daily',done:[]},
+  {id:'b3',title:'临床或综合应用：病例思路训练',category:'执业兽医·临床',date:today(),minutes:30,repeat:'daily',done:[]},
+  {id:'b4',title:'错题回忆与今日复盘',category:'个人成长',date:today(),minutes:10,repeat:'daily',done:[]},
+  {id:'b5',title:'观点判断练习',category:'思维训练',date:today(),minutes:10,repeat:'daily',done:[]}
+ ],
+ reviews:{},thoughts:[],months:{}
+};
+let data=load();
+function load(){try{return {...defaultData,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch(e){return structuredClone(defaultData)}}
+function save(){localStorage.setItem(KEY,JSON.stringify(data));renderAll()}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function uid(){return 't'+Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+function isDue(t,d=today()){if(t.repeat==='daily')return d>=t.date;if(t.repeat==='weekly'){let start=new Date(t.date+'T00:00:00');let cur=new Date(d+'T00:00:00');return cur>=start&&Math.floor((cur-start)/86400000)%7===0}return t.date===d}
+function tasksFor(d){return data.tasks.filter(t=>isDue(t,d))}
+function doneOn(t,d){return (t.done||[]).includes(d)}
+function markTask(id,checked){let t=data.tasks.find(x=>x.id===id);if(!t)return;t.done=t.done||[];t.done=t.done.filter(d=>d!==today());if(checked)t.done.push(today());save()}
+function dateLabel(d){return new Date(d+'T12:00:00').toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'short'})}
+function renderHome(){
+ let ts=tasksFor(today()),done=ts.filter(t=>doneOn(t,today())).length,p=ts.length?Math.round(done/ts.length*100):0;
+ document.getElementById('todayDone').textContent=done+'/'+ts.length;document.getElementById('taskPercent').textContent=p+'%';document.getElementById('todayBar').style.width=p+'%';
+ document.getElementById('dateNum').textContent=new Date().getDate();document.getElementById('dateText').textContent=new Date().toLocaleDateString('zh-CN',{month:'long',weekday:'long'});
+ document.getElementById('greeting').textContent=p===100&&ts.length?'今天的计划完成了。':'今天，向前一点点。';
+ document.getElementById('todayLabel').textContent=data.settings.goalName||'今日计划';
+ document.getElementById('todayTasks').innerHTML=ts.length?ts.map(t=>`<div class="task ${doneOn(t,today())?'done':''}"><input class="check" type="checkbox" ${doneOn(t,today())?'checked':''} onchange="markTask('${t.id}',this.checked)"><div style="flex:1"><div class="task-title">${esc(t.title)}</div><div class="task-meta">${esc(t.category)} · ${t.minutes||0}分钟</div></div><button class="btn ghost" onclick="deleteTask('${t.id}')">×</button></div>`).join(''):'<div class="empty">今天还没有任务，添加一个小目标吧。</div>';
+ let dates=Object.values(data.tasks.flatMap(t=>t.done||[]).reduce((a,d)=>(a[d]=1,a),{}));let unique=[...new Set(data.tasks.flatMap(t=>t.done||[]))];
+ document.getElementById('totalDays').textContent=unique.length;
+ let m=monthNow(),mt=data.tasks.filter(t=>t.date.slice(0,7)<=m),mDone=mt.reduce((n,t)=>n+(t.done||[]).filter(d=>d.slice(0,7)===m).length,0),mTotal=mt.reduce((n,t)=>n+((t.repeat==='daily'?new Date().getDate():1)),0);
+ document.getElementById('monthRate').textContent=(mTotal?Math.min(100,Math.round(mDone/mTotal*100)):0)+'%';
+ let streak=0,cur=new Date();for(let i=0;i<366;i++){let d=cur.toISOString().slice(0,10);if(unique.includes(d)){streak++;cur.setDate(cur.getDate()-1)}else if(i===0){cur.setDate(cur.getDate()-1)}else break}document.getElementById('streak').textContent=streak;
+ let week=document.getElementById('week'),now=new Date(),day=now.getDay()||7,start=new Date(now);start.setDate(now.getDate()-day+1);week.innerHTML=Array.from({length:7},(_,i)=>{let d=new Date(start);d.setDate(start.getDate()+i);let s=d.toISOString().slice(0,10),hit=unique.includes(s);return `<div class="day ${hit?'hit':''}">${'一二三四五六日'[i]}<b>${d.getDate()}</b>${hit?'✓':''}</div>`}).join('');
+}
+const subjectData=[
+ ['基础','法律法规与职业道德、解剖组织胚胎、生理、生化、病理、药理','建立基础知识框架，重在概念辨析和基础题。'],
+ ['预防','微生物与免疫、传染病、寄生虫、公共卫生','按病原、传播途径、临床表现、诊断与防控整理。'],
+ ['临床','临床诊断、内科学、外科与手术、产科学、中兽医学','训练症状—检查—鉴别诊断—治疗思路。'],
+ ['综合应用','猪、禽、牛、羊、犬、猫及其他动物疾病诊断治疗','以病例和跨章节综合题为主，建立物种疾病对照。']
+];
+function renderPlan(){
+ document.getElementById('examDate').value=data.settings.examDate||'2027-07-01';
+ let exam=new Date((data.settings.examDate||'2027-07-01')+'T00:00:00'),days=Math.ceil((exam-new Date())/86400000);document.getElementById('countdown').textContent=days>=0?days+'天':'已过期';
+ document.getElementById('subjects').innerHTML=subjectData.map((s,i)=>{let cat='执业兽医·'+s[0],all=data.tasks.filter(t=>t.category===cat),done=all.reduce((n,t)=>n+(t.done||[]).length,0),pct=all.length?Math.round(done/(all.length*7)*100):0;return `<div class="subject"><div class="row"><h3>${s[0]}</h3><span class="pill">${all.length}项计划</span></div><div class="subline">${s[1]}</div><div class="tiny">${s[2]}</div><div class="barline"><span>记录进度（参考）</span><b>${Math.min(100,pct)}%</b></div><div class="progress"><i style="width:${Math.min(100,pct)}%"></i></div></div>`}).join('');
+ let phases=[['阶段1｜基础搭建','2026.12—2027.02','四科通读大纲与教材；每章完成基础题；建立术语表和错题分类。'],['阶段2｜专题强化','2027.03—04','按科目专题复习；重点攻克易混概念、疫病特点、诊疗流程；每周小测。'],['阶段3｜综合训练','2027.05—06','跨科目综合题、病例分析思路、限时套题；根据错题数据回补薄弱点。'],['阶段4｜考前整理','公告确定后至考前','按正式日期倒排；复习高频错题和框架，熟悉机考操作；保证休息。']];
+ document.getElementById('phases').innerHTML=phases.map(x=>`<div class="task"><div style="flex:1"><b>${x[0]}</b><div class="task-meta">${x[1]}</div><div class="tiny" style="margin-top:5px">${x[2]}</div></div></div>`).join('');
+}
+function renderReview(){let r=data.reviews[today()]||{};['revDone','revHard','revWhy','revNext'].forEach((id,i)=>document.getElementById(id).value=[r.done,r.hard,r.why,r.next][i]||'');let entries=Object.entries(data.reviews).sort((a,b)=>b[0].localeCompare(a[0])).slice(0,7);document.getElementById('reviewHistory').innerHTML=entries.length?entries.map(([d,r])=>`<div class="subject"><b>${dateLabel(d)}</b><p class="tiny">${esc(r.done||'暂无内容')}</p></div>`).join(''):'<div class="empty">还没有复盘记录。</div>'}
+const prompts=['“每天学习时间越长，成绩一定越好。”','“别人推荐的学习方法有效，我用也一定有效。”','“热门AI课程越贵，质量就越好。”','“一次考试没考好，说明我不适合这个领域。”','“做题数量越多，掌握程度就越高。”','“只要坚持打卡，就一定能实现目标。”','“某个自媒体账号成功了，复制它的内容方向也会成功。”'];
+let promptIndex=Math.floor(Math.random()*prompts.length);
+function renderThink(){document.getElementById('thinkPrompt').textContent=prompts[promptIndex];document.getElementById('thinkHistory').innerHTML=data.thoughts.slice(-7).reverse().map(t=>`<div class="subject"><b>${esc(t.prompt)}</b><p class="tiny">${esc(t.type)} · ${esc(t.test||'未填写验证方法')}</p></div>`).join('')||'<div class="empty">完成一次观点判断练习后，会显示在这里。</div>'}
+function renderMonth(){let m=document.getElementById('monthPick').value||monthNow();document.getElementById('monthPick').value=m;let ts=data.tasks.filter(t=>t.date.slice(0,7)<=m),daysIn=new Date(+m.slice(0,4),+m.slice(5,7),0).getDate(),done=ts.reduce((n,t)=>n+(t.done||[]).filter(d=>d.slice(0,7)===m).length,0),planned=ts.reduce((n,t)=>n+(t.repeat==='daily'?daysIn:1),0),unique=new Set(ts.flatMap(t=>t.done||[]).filter(d=>d.slice(0,7)===m));document.getElementById('mDone').textContent=done;document.getElementById('mTotal').textContent=planned;document.getElementById('mDays').textContent=unique.size;document.getElementById('mRate').textContent=(planned?Math.round(done/planned*100):0)+'%';let mo=data.months[m]||{};['mProgress','mProblem','mAdjust'].forEach((id,i)=>document.getElementById(id).value=[mo.progress,mo.problem,mo.adjust][i]||'');document.getElementById('monthDays').innerHTML=Array.from({length:daysIn},(_,i)=>{let d=m+'-'+String(i+1).padStart(2,'0'),hit=unique.has(d);return `<div class="day ${hit?'hit':''}">${i+1}<b>${hit?'✓':'·'}</b></div>`}).join('');document.getElementById('monthSaved').textContent=mo.saved?'本月总结已保存。':'本月总结尚未保存。'}
+function renderSettings(){document.getElementById('goalName').value=data.settings.goalName;document.getElementById('settingTime').value=data.settings.reminderTime;document.getElementById('studyMinutes').value=data.settings.studyMinutes;document.getElementById('reminderTime').value=data.settings.reminderTime}
+function renderAll(){renderHome();renderPlan();renderReview();renderThink();renderMonth();renderSettings()}
+document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.nav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id===b.dataset.view));if(b.dataset.view==='monthly')renderMonth()}));
+function openAddTask(){document.getElementById('newTaskDate').value=today();document.getElementById('taskModal').classList.add('open')}
+function closeModal(){document.getElementById('taskModal').classList.remove('open')}
+function deleteTask(id){if(confirm('确定删除这个任务吗？历史打卡也会随任务删除。')){data.tasks=data.tasks.filter(t=>t.id!==id);save()}}
+window.markTask=markTask;window.deleteTask=deleteTask;window.openAddTask=openAddTask;window.closeModal=closeModal;
+document.getElementById('addTaskBtn').onclick=()=>{let title=document.getElementById('newTaskTitle').value.trim();if(!title)return alert('请填写任务名称');data.tasks.push({id:uid(),title,category:document.getElementById('newTaskCategory').value,date:document.getElementById('newTaskDate').value||today(),minutes:+document.getElementById('newTaskMinutes').value||30,repeat:document.getElementById('newTaskRepeat').value,done:[]});document.getElementById('newTaskTitle').value='';closeModal();save()};
+document.getElementById('examDate').onchange=e=>{data.settings.examDate=e.target.value;save()};
+document.getElementById('saveReview').onclick=()=>{data.reviews[today()]={done:revDone.value,hard:revHard.value,why:revWhy.value,next:revNext.value};save();document.getElementById('reviewSaved').textContent='已保存 '+new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})};
+document.getElementById('newPrompt').onclick=()=>{promptIndex=(promptIndex+1)%prompts.length;renderThink();['thinkType','thinkEvidence','thinkGap','thinkTest'].forEach(id=>document.getElementById(id).value='')};
+document.getElementById('saveThink').onclick=()=>{let p={prompt:prompts[promptIndex],type:thinkType.value,evidence:thinkEvidence.value,gap:thinkGap.value,test:thinkTest.value,date:today()};if(!p.type||!p.evidence||!p.gap||!p.test)return alert('请尽量完成四个部分，再保存。');data.thoughts.push(p);save();['thinkType','thinkEvidence','thinkGap','thinkTest'].forEach(id=>document.getElementById(id).value='')};
+document.getElementById('monthPick').value=monthNow();document.getElementById('monthPick').onchange=renderMonth;
+document.getElementById('saveMonth').onclick=()=>{let m=monthPick.value;data.months[m]={progress:mProgress.value,problem:mProblem.value,adjust:mAdjust.value,saved:true};save()};
+document.getElementById('saveSettings').onclick=()=>{data.settings.goalName=goalName.value;data.settings.reminderTime=settingTime.value;data.settings.studyMinutes=+studyMinutes.value||120;save();alert('设置已保存')};
+document.getElementById('saveReminder').onclick=()=>{data.settings.reminderTime=reminderTime.value;save();alert('提醒时间已保存。请开启浏览器通知权限。')};
+async function enableNotifications(){if(!('Notification'in window)){alert('当前浏览器不支持通知。');return}let p=await Notification.requestPermission();alert(p==='granted'?'通知权限已开启。请保持网页打开以便检查提醒。':'未获得通知权限，请在浏览器设置中允许通知。')}
+document.getElementById('notifyBtn').onclick=enableNotifications;
+function checkReminder(){if(!('Notification'in window)||Notification.permission!=='granted')return;let now=new Date(),target=data.settings.reminderTime||'20:30',key='lastReminder:'+today();if(now.getHours()===+target.slice(0,2)&&now.getMinutes()===+target.slice(3,5)&&!sessionStorage.getItem(key)){new Notification('向前 · 今日复盘时间',{body:'花几分钟记录今天的行动、困难和明天最重要的一件事。'});sessionStorage.setItem(key,'1')}}
+setInterval(checkReminder,30000);
+function exportData(){let blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='向前成长数据备份_'+today()+'.json';a.click();URL.revokeObjectURL(a.href)}
+document.getElementById('exportBtn').onclick=exportData;document.getElementById('exportBtn2').onclick=exportData;
+const importPrompt=`请把我接下来描述的目标整理成可导入“向前·Growth”个人成长App的JSON。只输出合法JSON，不要Markdown代码围栏。格式：{"planName":"计划名称","tasks":[{"title":"任务名称","category":"执业兽医·基础/执业兽医·预防/执业兽医·临床/执业兽医·综合应用/思维训练/个人成长/其他","date":"YYYY-MM-DD","minutes":30,"repeat":"once/daily/weekly"}]}。任务要具体、可执行、避免过量；日期使用明确年月日；不确定的信息请先向我提问，不要编造。`;
+document.getElementById('copyPrompt').onclick=()=>{navigator.clipboard?.writeText(importPrompt).then(()=>alert('提示词已复制')).catch(()=>{importText.value=importPrompt})};
+document.getElementById('importBtn').onclick=()=>{try{let obj=JSON.parse(importText.value);if(!Array.isArray(obj.tasks))throw Error('JSON中需要包含tasks数组');let added=obj.tasks.map(t=>{if(!t.title||!t.date)throw Error('每项任务都需要title和date');return{id:uid(),title:String(t.title),category:t.category||'其他',date:t.date,minutes:+t.minutes||30,repeat:['once','daily','weekly'].includes(t.repeat)?t.repeat:'once',done:[]}});data.tasks.push(...added);save();importMsg.textContent='成功导入 '+added.length+' 项任务。';importText.value=''}catch(e){importMsg.textContent='导入失败：'+e.message}};
+document.getElementById('resetBtn').onclick=()=>{if(confirm('确定清空本地所有数据？请先备份。此操作不可撤销。')){localStorage.removeItem(KEY);data=structuredClone(defaultData);save()}};
+renderAll();
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) { window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(err => console.warn('离线缓存注册失败', err))); }
+</script>
+</body></html>
