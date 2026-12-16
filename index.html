@@ -4,10 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f5f4f0">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icons/icon-192.svg" type="image/svg+xml">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>向前 · Growth</title>
 <style>
 :root{--bg:#f5f4f0;--panel:#fff;--ink:#242720;--muted:#85877f;--line:#e9e8e1;--green:#567b65;--green2:#e8f0e9;--amber:#b58a51;--blue:#637e9e;--shadow:0 8px 30px rgba(38,42,34,.045);--radius:20px}
@@ -48,7 +44,7 @@ footer{text-align:center;color:#a0a198;font-size:10px;margin:30px 0 0}
  <div class="header-actions"><button class="btn" id="notifyBtn">开启提醒</button><button class="btn" id="exportBtn">备份数据</button></div>
 </header>
 <nav class="nav" id="nav">
- <button class="active" data-view="home">今日</button><button data-view="plan">备考计划</button><button data-view="review">每日复盘</button><button data-view="think">观点判断</button><button data-view="monthly">月度总结</button><button data-view="settings">计划与设置</button>
+ <button class="active" data-view="home">今日</button><button data-view="allplans">全部计划</button><button data-view="plan">备考计划</button><button data-view="review">每日复盘</button><button data-view="think">观点判断</button><button data-view="monthly">月度总结</button><button data-view="settings">计划与设置</button>
 </nav>
 <section class="view active" id="home">
  <div class="hero"><div><div class="eyebrow">YOUR NEXT STEP</div><h2 id="greeting">今天，向前一点点。</h2><p>不需要每天完美，只需要持续留下真实的行动。</p></div><div class="hero-date"><strong id="dateNum">--</strong><span id="dateText">--</span></div></div>
@@ -65,6 +61,12 @@ footer{text-align:center;color:#a0a198;font-size:10px;margin:30px 0 0}
    <div class="card"><h2>今日提醒</h2><div class="field"><label>每日提醒时间</label><input id="reminderTime" type="time" value="20:30"></div><button class="btn primary" id="saveReminder">保存提醒时间</button><p class="tiny">提醒依赖浏览器通知权限；本地网页需保持打开。关闭浏览器或系统休眠时，不能保证准时提醒。</p></div>
   </div>
  </div>
+</section>
+<section class="view" id="allplans">
+ <div class="section-head"><h2>全部计划</h2><select id="planFilter" style="border:1px solid var(--line);border-radius:10px;padding:8px;background:white"><option value="all">全部任务</option><option value="upcoming">未来与进行中</option><option value="past">已结束的一次性任务</option></select></div>
+ <div class="notice" style="margin-bottom:14px">这里展示已导入和手动添加的全部任务，包括尚未开始的未来任务。重复任务会显示开始日期和重复方式；首页仍只展示今天应执行的任务。</div>
+ <div id="allPlanSummary" class="tiny" style="margin:0 0 10px"></div>
+ <div id="allPlanList" class="card stack"></div>
 </section>
 <section class="view" id="plan">
  <div class="section-head"><h2>执业兽医 · 备考计划</h2><button class="btn" onclick="openAddTask()">＋ 自定义任务</button></div>
@@ -163,8 +165,27 @@ let promptIndex=Math.floor(Math.random()*prompts.length);
 function renderThink(){document.getElementById('thinkPrompt').textContent=prompts[promptIndex];document.getElementById('thinkHistory').innerHTML=data.thoughts.slice(-7).reverse().map(t=>`<div class="subject"><b>${esc(t.prompt)}</b><p class="tiny">${esc(t.type)} · ${esc(t.test||'未填写验证方法')}</p></div>`).join('')||'<div class="empty">完成一次观点判断练习后，会显示在这里。</div>'}
 function renderMonth(){let m=document.getElementById('monthPick').value||monthNow();document.getElementById('monthPick').value=m;let ts=data.tasks.filter(t=>t.date.slice(0,7)<=m),daysIn=new Date(+m.slice(0,4),+m.slice(5,7),0).getDate(),done=ts.reduce((n,t)=>n+(t.done||[]).filter(d=>d.slice(0,7)===m).length,0),planned=ts.reduce((n,t)=>n+(t.repeat==='daily'?daysIn:1),0),unique=new Set(ts.flatMap(t=>t.done||[]).filter(d=>d.slice(0,7)===m));document.getElementById('mDone').textContent=done;document.getElementById('mTotal').textContent=planned;document.getElementById('mDays').textContent=unique.size;document.getElementById('mRate').textContent=(planned?Math.round(done/planned*100):0)+'%';let mo=data.months[m]||{};['mProgress','mProblem','mAdjust'].forEach((id,i)=>document.getElementById(id).value=[mo.progress,mo.problem,mo.adjust][i]||'');document.getElementById('monthDays').innerHTML=Array.from({length:daysIn},(_,i)=>{let d=m+'-'+String(i+1).padStart(2,'0'),hit=unique.has(d);return `<div class="day ${hit?'hit':''}">${i+1}<b>${hit?'✓':'·'}</b></div>`}).join('');document.getElementById('monthSaved').textContent=mo.saved?'本月总结已保存。':'本月总结尚未保存。'}
 function renderSettings(){document.getElementById('goalName').value=data.settings.goalName;document.getElementById('settingTime').value=data.settings.reminderTime;document.getElementById('studyMinutes').value=data.settings.studyMinutes;document.getElementById('reminderTime').value=data.settings.reminderTime}
-function renderAll(){renderHome();renderPlan();renderReview();renderThink();renderMonth();renderSettings()}
-document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.nav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id===b.dataset.view));if(b.dataset.view==='monthly')renderMonth()}));
+function renderAllPlans(){
+ const filter=document.getElementById('planFilter')?.value||'all';
+ const d=today();
+ let list=[...data.tasks];
+ if(filter==='upcoming') list=list.filter(t=>t.date>=d||t.repeat==='daily'||t.repeat==='weekly');
+ if(filter==='past') list=list.filter(t=>t.repeat==='once'&&t.date<d);
+ list.sort((a,b)=>a.date.localeCompare(b.date)||String(a.title).localeCompare(String(b.title),'zh-CN'));
+ document.getElementById('allPlanSummary').textContent=`共 ${data.tasks.length} 项任务 · 当前显示 ${list.length} 项`;
+ const host=document.getElementById('allPlanList');
+ if(!list.length){host.innerHTML='<div class="empty">当前筛选下没有任务。</div>';return}
+ host.innerHTML=list.map(t=>{
+   const recurring=t.repeat==='daily'?'每天重复':t.repeat==='weekly'?'每周重复':'仅当天';
+   const status=t.repeat==='once'?(t.date<d?'已结束':t.date===d?'今天执行':'未来开始'):(t.date>d?'未来开始': '进行中');
+   const statusClass=status==='进行中'||status==='今天执行'?'green':status==='未来开始'?'amber':'';
+   const doneCount=(t.done||[]).length;
+   return `<div class="task"><div style="flex:1;min-width:0"><div class="row" style="justify-content:flex-start;flex-wrap:wrap"><b class="task-title">${esc(t.title)}</b><span class="pill ${statusClass}">${status}</span></div><div class="task-meta">${esc(t.category||'其他')} · 开始日期：${esc(t.date)} · ${Number(t.minutes)||0}分钟 · ${recurring} · 已打卡${doneCount}次</div></div><button class="btn ghost" onclick="deleteTask('${t.id}')">删除</button></div>`;
+ }).join('');
+}
+function renderAll(){renderHome();renderAllPlans();renderPlan();renderReview();renderThink();renderMonth();renderSettings()}
+document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.nav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id===b.dataset.view));if(b.dataset.view==='monthly')renderMonth();if(b.dataset.view==='allplans')renderAllPlans()}));
+document.getElementById('planFilter').onchange=renderAllPlans;
 function openAddTask(){document.getElementById('newTaskDate').value=today();document.getElementById('taskModal').classList.add('open')}
 function closeModal(){document.getElementById('taskModal').classList.remove('open')}
 function deleteTask(id){if(confirm('确定删除这个任务吗？历史打卡也会随任务删除。')){data.tasks=data.tasks.filter(t=>t.id!==id);save()}}
@@ -189,6 +210,5 @@ document.getElementById('copyPrompt').onclick=()=>{navigator.clipboard?.writeTex
 document.getElementById('importBtn').onclick=()=>{try{let obj=JSON.parse(importText.value);if(!Array.isArray(obj.tasks))throw Error('JSON中需要包含tasks数组');let added=obj.tasks.map(t=>{if(!t.title||!t.date)throw Error('每项任务都需要title和date');return{id:uid(),title:String(t.title),category:t.category||'其他',date:t.date,minutes:+t.minutes||30,repeat:['once','daily','weekly'].includes(t.repeat)?t.repeat:'once',done:[]}});data.tasks.push(...added);save();importMsg.textContent='成功导入 '+added.length+' 项任务。';importText.value=''}catch(e){importMsg.textContent='导入失败：'+e.message}};
 document.getElementById('resetBtn').onclick=()=>{if(confirm('确定清空本地所有数据？请先备份。此操作不可撤销。')){localStorage.removeItem(KEY);data=structuredClone(defaultData);save()}};
 renderAll();
-if ('serviceWorker' in navigator && location.protocol.startsWith('http')) { window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(err => console.warn('离线缓存注册失败', err))); }
 </script>
 </body></html>
