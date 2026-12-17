@@ -15,7 +15,8 @@ const SCHEMA = {
     goal_id: '原样填写资料包里的 goal_id',
     plan_name: '计划名称',
     summary: '用两三句话说明安排思路',
-    tasks: [{title:'任务名称', type:'learn 或 practice 或 check 或 outcome', date:'YYYY-MM-DD', minutes:60, priority:'1 高 / 2 中 / 3 低，填数字', content:'具体学习或练习内容', action:'要采取的行动', standard:'怎样算完成', outcome_id:'关联的阶段成果 id，没有就填空字符串', depends_on:'前置任务在 tasks 数组中的序号（从 0 开始），没有就填 null'}],
+    new_outcomes: [{ref:'n1（自己编号：n1、n2……）', name:'建议新建的阶段成果名称', weight:'权重，填数字，所有阶段成果合计 100', criteria:'验收标准', mode:'pass（通过/未通过）或 percent（按完成百分比）', is_final:'是否最终成果，true 或 false，只能有一个 true'}],
+    tasks: [{title:'任务名称', type:'learn 或 practice 或 check 或 outcome', date:'YYYY-MM-DD', minutes:60, priority:'1 高 / 2 中 / 3 低，填数字', content:'具体学习或练习内容', action:'要采取的行动', standard:'怎样算完成', outcome_id:'关联的阶段成果：已有的填资料包里的 outcome_id，新建的填 new_outcomes 里的 ref，没有就填空字符串', depends_on:'前置任务在 tasks 数组中的序号（从 0 开始），没有就填 null'}],
     assumptions: ['你做出的假设，没有就留空数组']
   },
   knowledge: {
@@ -66,7 +67,7 @@ function instructionText(type, extra){
   const task = {
     plan: ['本次任务：为目标「' + extra.goalName + '」制定计划草案。',
       '安排范围：' + extra.from + ' 至 ' + extra.to + '。',
-      '要求：结合每周可投入时间分配每天的任务，单日预计耗时不要明显超过每周投入时间的日均值；任务要对应阶段成果（填 outcome_id）；每项任务写清具体内容、行动和完成标准；不要安排在截止日期之后。' + (extra.note ? '\n用户补充要求：' + extra.note : '')],
+      '要求：结合每周可投入时间分配每天的任务，单日预计耗时不要明显超过每周投入时间的日均值；任务要对应阶段成果（填 outcome_id）；每项任务写清具体内容、行动和完成标准；不要安排在截止日期之后。' + (extra.noOutcomes ? '\n这个目标还没有阶段成果：请在 new_outcomes 里建议 3 到 5 个阶段成果（权重合计 100，其中一个是最终成果），任务的 outcome_id 填对应的 ref。' : '\n已有阶段成果时，new_outcomes 填空数组 []。') + (extra.note ? '\n用户补充要求：' + extra.note : '')],
     knowledge: ['本次任务：把下面的学习内容整理成知识卡片和挖空题。',
       '学习内容：' + (extra.content || '见用户另外提供的资料'),
       '要求：每张卡片一个知识点，核心内容准确简洁；每张卡片配 1 到 3 道挖空题，挖空处用 ____ 表示，answers 列出所有可接受的写法。' + (extra.note ? '\n用户补充要求：' + extra.note : '')],
@@ -126,7 +127,7 @@ function aiExport(pre){
     const id = uid('collab');
     const pack = {
       app: 'growth-plus', pack_version: 1, collab_id: id, type: v.type, goal_id: g.id, task_id: t ? t.id : '', created_at: nowISO(),
-      instruction: instructionText(v.type, {goalName: g.name, from: v.from, to: v.to, content: v.content, note: v.note, ctx: v.useCtx && v.ctx ? v.ctx.trim() : ''}),
+      instruction: instructionText(v.type, {goalName: g.name, noOutcomes: !outcomesOf(g.id).length, from: v.from, to: v.to, content: v.content, note: v.note, ctx: v.useCtx && v.ctx ? v.ctx.trim() : ''}),
       output_format: SCHEMA[v.type],
       data: goalPackData(g, scope)
     };
@@ -176,13 +177,20 @@ function checkResult(o){
   if (severe.length) return {severe, warn, rec};
   const dateOk = d => /^\d{4}-\d{2}-\d{2}$/.test(d||'') && !isNaN(new Date(d + 'T00:00:00'));
   if (o.type === 'plan'){
+    const nos = Array.isArray(o.new_outcomes) ? o.new_outcomes : [], refs = new Set(nos.map(x => x && x.ref).filter(Boolean));
+    nos.forEach((x, i) => { if (!x || !x.name) severe.push('建议新建的第 ' + (i+1) + ' 个阶段成果缺少名称。'); });
+    if (nos.length){
+      const sum = outcomesOf(rec.goalId).reduce((a, x) => a + (+x.weight||0), 0) + nos.reduce((a, x) => a + (+(x && x.weight)||0), 0);
+      if (sum !== 100) warn.push('阶段成果权重合计 ' + sum + '%，不是 100%，可以在下面修改。');
+      if (nos.filter(x => x && (x.is_final === true || x.is_final === 'true')).length > 1) warn.push('建议的最终成果不止一个，只会保留第一个。');
+    }
     if (!Array.isArray(o.tasks) || !o.tasks.length) severe.push('tasks 为空或格式不对。');
     else o.tasks.forEach((t, i) => {
       const n = '第 ' + (i+1) + ' 项';
       if (!t.title) severe.push(n + '缺少 title。');
       if (!dateOk(t.date)) severe.push(n + '日期格式不对：' + (t.date||'空'));
       if (t.type && !TASK_TYPE[t.type]) warn.push(n + '类型「' + t.type + '」无法识别，将按学习任务处理。');
-      if (t.outcome_id && !byId('outcomes', t.outcome_id)) warn.push(n + '关联的阶段成果不存在，将不关联。');
+      if (t.outcome_id && !byId('outcomes', t.outcome_id) && !refs.has(t.outcome_id)) warn.push(n + '关联的阶段成果不存在，将不关联。');
       if (!t.standard) warn.push(n + '没有完成标准。');
     });
     const g = byId('goals', rec.goalId);
@@ -202,6 +210,13 @@ function aiOpen(id){
   if (c.state === 'waiting') h += '<div class="alert info">资料包已导出，还没有导入结果。把 AI 返回的 JSON 通过「导入结果」放回来。</div><div class="btns"><button class="btn primary grow" data-a="imp">导入结果</button><button class="btn grow" data-a="re">重新导出</button></div>';
   if (o){
     if ((c.checkWarn||[]).length) h += '<div class="alert warn"><b>内容检查提醒：</b><br>' + c.checkWarn.map(esc).join('<br>') + '</div>';
+    if (o.type === 'plan' && (o.new_outcomes||[]).length){
+      const nos = o.new_outcomes, used = r => o.tasks.filter(t => t.outcome_id === r).length;
+      const ws = outcomesOf(c.goalId).reduce((a, x) => a + (+x.weight||0), 0) + nos.filter(x => !x.skip).reduce((a, x) => a + (+x.weight||0), 0);
+      h += '<div class="card" style="box-shadow:none"><b class="small">建议新建的阶段成果</b>' + (c.state === 'review' ? '<div class="small muted">采纳时一起建好，可以先修改或不要某一个。</div>' : '')
+        + nos.map((x, i) => '<div class="item"' + (x.skip ? ' style="opacity:.45"' : '') + '><div class="grow"><div class="t small">' + esc(x.name) + (x.is_final === true || x.is_final === 'true' ? ' <span class="tag">最终成果</span>' : '') + ' · ' + (+x.weight||0) + '%' + (x.skip ? ' · 不要' : '') + '</div><div class="m">' + esc(x.criteria||'') + (used(x.ref) ? '（' + used(x.ref) + ' 项任务）' : '') + '</div></div>' + (c.state === 'review' ? '<button class="btn sm" data-a="oce" data-i="' + i + '">修改</button>' : '') + '</div>').join('')
+        + '<div class="small ' + (ws === 100 ? 'muted' : '') + '" style="margin-top:4px' + (ws === 100 ? '' : ';color:var(--warn,#c77700)') + '">权重合计 ' + ws + '%' + (ws === 100 ? '' : '，建议调到 100%') + '</div></div>';
+    }
     if (o.type === 'plan') h += (o.summary ? '<div class="card" style="box-shadow:none">' + esc(o.summary) + '</div>' : '') + '<div class="card" style="box-shadow:none"><b class="small">建议的计划：' + esc(o.plan_name||'') + '（' + o.tasks.length + ' 项任务）</b>' + o.tasks.slice(0, 40).map(t => '<div class="small item"><div class="grow">' + esc(t.date) + ' · ' + esc(t.title) + (t.minutes ? ' · ' + t.minutes + ' 分钟' : '') + '</div></div>').join('') + (o.tasks.length > 40 ? '<div class="small muted">还有 ' + (o.tasks.length - 40) + ' 项</div>' : '') + '</div>' + ((o.assumptions||[]).length ? '<div class="small muted">AI 的假设：' + o.assumptions.map(esc).join('；') + '</div>' : '');
     if (o.type === 'knowledge') h += o.cards.map(k => '<div class="card" style="box-shadow:none"><b>' + esc(k.title) + '</b><div class="small">' + esc(k.core) + '</div>' + (k.pitfalls ? '<div class="small muted">易错：' + esc(k.pitfalls) + '</div>' : '') + (k.cloze||[]).map(z => '<div class="small" style="margin-top:4px">✎ ' + esc(z.question) + ' <span class="muted">（' + esc((z.answers||[]).join(' / ')) + '）</span></div>').join('') + '</div>').join('');
     if (o.type === 'analysis' || o.type === 'growth') h += '<div class="card" style="box-shadow:none"><b class="small">总体判断</b><div class="small">' + esc(o.summary||'') + '</div></div>' + ((o.findings||[]).length ? '<div class="card" style="box-shadow:none"><b class="small">发现</b>' + o.findings.map(f => '<div class="small">· ' + esc(f.point) + (f.evidence ? ' <span class="muted">（依据：' + esc(f.evidence) + '）</span>' : '') + '</div>').join('') + '</div>' : '') + ((o.suggestions||[]).length ? '<div class="card" style="box-shadow:none"><b class="small">建议</b>' + o.suggestions.map(f => '<div class="small">· ' + esc(f.text) + (f.reason ? ' <span class="muted">（' + esc(f.reason) + '）</span>' : '') + '</div>').join('') + '</div>' : '') + ((o.uncertain||[]).length ? '<div class="small muted">无法确定：' + o.uncertain.map(esc).join('；') + '</div>' : '');
@@ -227,6 +242,7 @@ function aiOpen(id){
       act(async () => { await dbDelete('collabs', c.id); S.collabs = S.collabs.filter(x => x.id !== c.id); await commit([ev('ai', '删除协作记录：' + COLLAB_TYPES[c.type].name, {goalId: c.goalId})]); }, '已删除');
       return;
     }
+    if (k === 'oce'){ closeSheet(); setTimeout(() => newOutcomeEdit(c.id, +a.dataset.i), 60); return; }
     if (k === 'imp'){ closeSheet(); setTimeout(aiImport, 60); }
     if (k === 're' && c.type === 'growth'){ closeSheet(); setTimeout(() => growthAI(c.reportId), 60); return; }
     if (k === 're'){ closeSheet(); setTimeout(() => aiExport({type: c.type, goalId: c.goalId, taskId: c.taskId}), 60); }
@@ -237,12 +253,21 @@ function aiOpen(id){
     if (k === 'ok' || k === 'mod'){
       closeSheet();
       if (c.type === 'plan'){
-        const tasks = o.tasks.map(t => ({key: uid('k'), title: t.title, type: TASK_TYPE[t.type] ? t.type : 'learn', date: t.date, minutes: +t.minutes||0, priority: [1,2,3].includes(+t.priority) ? +t.priority : 2, content: t.content||'', action: t.action||'', standard: t.standard||'', outcomeId: byId('outcomes', t.outcome_id) ? t.outcome_id : '', _dep: t.depends_on}));
+        // 先建 AI 建议的阶段成果（跳过标了「不要」的），把 ref 换成真正的 id
+        const refMap = {}, ocItems = []; let fin = outcomesOf(c.goalId).some(x => x.isFinal), ord = outcomesOf(c.goalId).length;
+        (o.new_outcomes||[]).filter(x => x && x.name && !x.skip).forEach(x => {
+          const isF = !fin && (x.is_final === true || x.is_final === 'true'); if (isF) fin = true;
+          const n = {id: uid('oc'), goalId: c.goalId, name: x.name, weight: +x.weight||0, criteria: x.criteria||'', mode: x.mode === 'percent' ? 'percent' : 'pass', kind: 'objective', status: 'todo', percent: 0, isFinal: isF, order: ord++, createdAt: nowISO()};
+          if (x.ref) refMap[x.ref] = n.id; ocItems.push(['outcomes', n]);
+        });
+        const ocId = r => refMap[r] || (byId('outcomes', r) ? r : '');
+        const tasks = o.tasks.map(t => ({key: uid('k'), title: t.title, type: TASK_TYPE[t.type] ? t.type : 'learn', date: t.date, minutes: +t.minutes||0, priority: [1,2,3].includes(+t.priority) ? +t.priority : 2, content: t.content||'', action: t.action||'', standard: t.standard||'', outcomeId: ocId(t.outcome_id), _dep: t.depends_on}));
         tasks.forEach(t => { t.dependsOn = (Number.isInteger(t._dep) && tasks[t._dep] && tasks[t._dep] !== t) ? [tasks[t._dep].key] : []; delete t._dep; });
         const oldDraft = c.planId ? byId('plans', c.planId) : null;
         if (oldDraft && oldDraft.state === 'draft'){ await dbDelete('plans', oldDraft.id); S.plans = S.plans.filter(x => x.id !== oldDraft.id); }
         const p = {id: uid('pl'), goalId: c.goalId, name: o.plan_name || 'AI 计划草案', state:'draft', tasks, sourceNote:'外部 AI 导入（' + c.id.slice(-6) + '）', collabId: c.id, createdAt: nowISO()};
-        await act(() => commit([['plans', p], ['collabs', log(k === 'mod' ? 'modified' : 'applied', k === 'mod' ? '修改后采纳：生成草案，进入编辑' : '采纳：生成计划草案', {planId: p.id})], ev('ai', '采纳 AI 计划，生成草案「' + p.name + '」', {goalId: c.goalId})]), '已生成计划草案，检查后再正式生效');
+        if (ocItems.length) ocItems.push(ev('goal', '采纳 AI 计划时新建 ' + ocItems.length + ' 个阶段成果', {goalId: c.goalId}));
+        await act(() => commit(ocItems.concat([['plans', p], ['collabs', log(k === 'mod' ? 'modified' : 'applied', k === 'mod' ? '修改后采纳：生成草案，进入编辑' : '采纳：生成计划草案', {planId: p.id})], ev('ai', '采纳 AI 计划，生成草案「' + p.name + '」', {goalId: c.goalId})])), ocItems.length ? '已建好阶段成果并生成计划草案，检查后再正式生效' : '已生成计划草案，检查后再正式生效');
         location.hash = '#/plan/' + p.id;
       } else if (c.type === 'knowledge'){
         const p = parseKnowledge(o);
@@ -257,4 +282,23 @@ function aiOpen(id){
       }
     }
   });
+}
+
+// 采纳前修改 AI 建议的阶段成果（改的是这条协作记录里的建议，采纳时才真正建立）
+function newOutcomeEdit(cid, i){
+  const c = byId('collabs', cid); if (!c || !c.result) return;
+  const x = c.result.new_outcomes[i]; const isF = x.is_final === true || x.is_final === 'true';
+  const box = sheet('<h3>修改建议的阶段成果</h3><label class="f">成果名称</label><input class="i" name="name" value="' + esc(x.name||'') + '"><div class="two"><div><label class="f">权重（%）</label><input class="i" type="number" min="0" max="100" name="weight" value="' + esc(x.weight ?? '') + '"></div><div><label class="f">验收方式</label><select class="i" name="mode">' + opt({pass:'通过 / 未通过', percent:'按完成百分比'}, x.mode === 'percent' ? 'percent' : 'pass') + '</select></div></div>'
+    + '<label class="f">验收标准</label><textarea class="i" name="criteria">' + esc(x.criteria||'') + '</textarea>'
+    + '<label class="row" style="margin-top:12px;gap:8px"><input type="checkbox" name="isFinal" ' + (isF ? 'checked' : '') + '> 这是最终成果</label>'
+    + '<label class="row" style="margin-top:8px;gap:8px"><input type="checkbox" name="skip" ' + (x.skip ? 'checked' : '') + '> 不要这个阶段成果（相关任务不关联）</label>'
+    + '<div class="btns"><button class="btn grow" data-x>取消</button><button class="btn primary grow" data-ok>保存</button></div>');
+  const back = () => { closeSheet(); setTimeout(() => aiOpen(cid), 60); };
+  $('[data-x]', box).onclick = back;
+  $('[data-ok]', box).onclick = async () => {
+    const v = formVals(box); if (!v.name) return toast('请填写成果名称', true);
+    const nos = c.result.new_outcomes.map((y, j) => j === i ? Object.assign({}, y, {name: v.name, weight: +v.weight||0, mode: v.mode, criteria: v.criteria, is_final: !!v.isFinal, skip: !!v.skip}) : (v.isFinal ? Object.assign({}, y, {is_final: false}) : y));
+    await act(() => commit([['collabs', Object.assign({}, c, {result: Object.assign({}, c.result, {new_outcomes: nos})})]]), '已修改');
+    back();
+  };
 }
