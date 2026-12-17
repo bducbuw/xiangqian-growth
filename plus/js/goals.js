@@ -25,7 +25,14 @@ function goalCreate(){
     + '<label class="f">目标类型</label><select class="i" name="kind">' + opt(GOAL_KIND, 'main') + '</select><div id="parentPick"></div>'
     + '<div class="two"><div><label class="f">起始日期</label><input class="i" type="date" name="startDate" value="' + today() + '"></div><div><label class="f">截止日期</label><input class="i" type="date" name="deadline"></div></div><div class="small muted">点日期框会弹出日历，截止日期可以之后再定。</div>'
     + '<label class="f">每周可投入（小时）</label><input class="i" type="number" min="0" step="0.5" name="weeklyHours" placeholder="例如：5">'
-    + '<div class="small muted" style="margin-top:8px">想达到的结果、当前基础、困难等，可以创建后在「目标信息」里随时补充。</div><div class="btns"><button class="btn grow" data-x>取消</button><button class="btn primary grow" data-ok>创建</button></div>');
+    + '<div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--line,#E9DFCC)"><b style="font-size:15px">目标信息</b><span class="small muted">（选填，可以之后再补）</span><div class="small muted">导出给 AI 制定计划、分析计划时会自动带上。</div></div>'
+    + '<label class="f">最终想达到的结果</label><textarea class="i" name="result" placeholder="例如：2027 年考试一次通过"></textarea>'
+    + '<label class="f">当前基础</label><textarea class="i" name="baseline" placeholder="例如：只会一些基础知识"></textarea>'
+    + '<label class="f">为什么想完成这个目标</label><textarea class="i" name="why"></textarea>'
+    + '<label class="f">可能遇到的困难</label><textarea class="i" name="obstacles" placeholder="例如：拖延，基础不稳固"></textarea>'
+    + '<label class="f">怎样才算真正完成</label><textarea class="i" name="doneCriteria"></textarea>'
+    + '<label class="f">给 AI 的背景</label><textarea class="i" name="aiContext" placeholder="例如：容易拖延、在乎别人看法；想多了解赚钱和个人成长"></textarea><div class="small muted">导出时可以勾选带不带，也能临时修改。</div>'
+    + '<div class="btns"><button class="btn grow" data-x>取消</button><button class="btn primary grow" data-ok>创建</button></div>');
   const kind = $('[name=kind]', box);
   const pp = () => { const mains = S.goals.filter(g => g.kind === 'main' && g.status !== 'dropped'); $('#parentPick', box).innerHTML = kind.value === 'sub' ? '<label class="f">服务于哪个主要目标（可以之后再关联更多）</label><select class="i" name="parent"><option value="">暂不关联</option>' + mains.map(g => '<option value="' + g.id + '">' + esc(g.name) + '</option>').join('') + '</select>' : ''; };
   kind.onchange = pp;
@@ -33,7 +40,7 @@ function goalCreate(){
   $('[data-ok]', box).onclick = async () => {
     const v = formVals(box); if (!v.name) return toast('请填写目标名称', true);
     if (v.deadline && v.startDate && v.deadline < v.startDate) return toast('截止日期不能早于起始日期', true);
-    const g = {id: uid('g'), name: v.name, result: '', weeklyHours: v.weeklyHours||'', startDate: v.startDate, deadline: v.deadline, kind: v.kind, status:'active', priority: 2, createdAt: nowISO(), updatedAt: nowISO()};
+    const g = {id: uid('g'), name: v.name, result: v.result||'', baseline: v.baseline||'', why: v.why||'', obstacles: v.obstacles||'', doneCriteria: v.doneCriteria||'', aiContext: v.aiContext||'', weeklyHours: v.weeklyHours||'', startDate: v.startDate, deadline: v.deadline, kind: v.kind, status:'active', priority: 2, createdAt: nowISO(), updatedAt: nowISO()};
     const items = [['goals', g], ev('goal', '创建目标「' + g.name + '」', {goalId: g.id})];
     if (v.parent) items.push(['links', {id: uid('ln'), parentId: v.parent, childId: g.id, createdAt: nowISO()}]);
     closeSheet(); await act(() => commit(items), '目标已创建'); location.hash = '#/goal/' + g.id;

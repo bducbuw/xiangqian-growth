@@ -1,7 +1,7 @@
 // 每次更新任何文件，都要把版本号加 1
-const CACHE_NAME = 'growth-plus-v16';
-const CORE = ['./','./index.html','./style.css?v=16','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png',
-  './js/db.js?v=16','./js/core.js?v=16','./js/ui.js?v=16','./js/home.js?v=16','./js/task.js?v=16','./js/goals.js?v=16','./js/plans.js?v=16','./js/me.js?v=16','./js/ai.js?v=16','./js/kb.js?v=16','./js/growth.js?v=16','./js/reward.js?v=16','./js/app.js?v=16'];
+const CACHE_NAME = 'growth-plus-v17';
+const CORE = ['./','./index.html','./style.css?v=17','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png',
+  './js/db.js?v=17','./js/core.js?v=17','./js/ui.js?v=17','./js/home.js?v=17','./js/task.js?v=17','./js/goals.js?v=17','./js/plans.js?v=17','./js/me.js?v=17','./js/ai.js?v=17','./js/kb.js?v=17','./js/growth.js?v=17','./js/reward.js?v=17','./js/app.js?v=17'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('growth-plus-') && k !== CACHE_NAME).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
