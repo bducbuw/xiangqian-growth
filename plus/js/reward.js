@@ -15,11 +15,12 @@ const SKINS = [
   {id:'s11', m:11, name:'燕麦咖啡', sub:'咖啡棕 × 燕麦色', p:'#6B5444', bg:'#F7F3EE'},
   {id:'s12', m:12, name:'松林初雪', sub:'松林绿 × 雪白',   p:'#2F5446', bg:'#F5F7F6', pat:'snow'}
 ];
-// 年度稀有皮肤：设计还没定，先留 12 个空位。设计好后在这里填入 {n, name, p(主色), bg(背景), pat(花纹)}，并把 RARE_READY 改为 true
+// 年度稀有皮肤：设计还没定，先留 6 个空位（用户 2026-12-17 定为每年 6 款）。设计好后在这里填入 {n, name, p(主色), bg(背景), pat(花纹)}，并把 RARE_READY 改为 true
 const RARE_READY = false;
-const RARE = Array.from({length: 12}, (_, i) => ({n: String(i + 1).padStart(2, '0'), name: '稀有皮肤 ' + String(i + 1).padStart(2, '0'), p: '#9A7420', bg: '#FBF6EA'}));
+const RARE_N = 6; // 每年稀有皮肤数量
+const RARE = Array.from({length: RARE_N}, (_, i) => ({n: String(i + 1).padStart(2, '0'), name: '稀有皮肤 ' + String(i + 1).padStart(2, '0'), p: '#9A7420', bg: '#FBF6EA'}));
 const DEFAULT_SKIN = {id:'default', name:'森林绿', sub:'默认主题', p:'#2F5D46', bg:'#FAF7F0'};
-const rareOf = y => RARE.map(r => Object.assign({}, r, {id: 'r' + y + '-' + r.n, year: y, rare: true, sub: y + ' 年度稀有 ' + r.n + '/12'}));
+const rareOf = y => RARE.map(r => Object.assign({}, r, {id: 'r' + y + '-' + r.n, year: y, rare: true, sub: y + ' 年度稀有 ' + r.n + '/' + RARE_N}));
 function skinById(id){ if (!id || id === 'default') return DEFAULT_SKIN; const s = SKINS.find(x => x.id === id); if (s) return s; const m = /^r(\d{4})-(\d\d)$/.exec(id); if (m) return rareOf(+m[1]).find(x => x.n === m[2]); return DEFAULT_SKIN; }
 
 /* ---------- 颜色计算：由主色和背景色推出整套变量 ---------- */
@@ -138,7 +139,7 @@ async function showResult(rec, fresh){
   if (!rec.seen){ try { await commit([['draws', Object.assign({}, rec, {seen: true})]]); } catch(e){} }
   let h;
   if (rec.kind === 'physical') h = '<div class="small muted">实物奖励</div><h3 style="margin:4px 0">🎁 ' + esc(rec.snap.name) + '</h3>' + (rec.snap.img ? '<img src="' + rec.snap.img + '" style="width:100%;max-height:220px;object-fit:cover;border-radius:14px;margin:6px 0">' : '') + (rec.snap.desc ? '<div class="small">' + esc(rec.snap.desc) + '</div>' : '') + (rec.snap.how ? '<div class="small muted">兑换方式：' + esc(rec.snap.how) + '</div>' : '') + '<div class="alert info" style="margin-top:8px">已放进收藏册，状态为「待兑换」。拿到后记得去标记已兑换。</div><div class="btns"><button class="btn primary block" onclick="closeSheet()">好的</button></div>';
-  else { const s = skinById(rec.skinId); h = (rec.kind === 'rare' ? confetti() + '<div class="small" style="color:#B08A2A;font-weight:700">✦ 年度稀有皮肤 ' + s.n + '/12</div>' : '<div class="small muted">新皮肤已生成</div>') + '<h3 style="margin:4px 0">' + esc(s.name) + '</h3><div class="small muted">' + esc(s.sub) + '</div>' + skinPreview(s) + '<div class="small muted" style="text-align:center">永久解锁，可以先预览完整主题再决定是否应用。</div><div class="btns"><button class="btn grow" onclick="closeSheet();skinTry(\'' + s.id + '\')">预览</button><button class="btn primary grow" onclick="closeSheet();skinApply(\'' + s.id + '\')">立即应用</button></div><div class="btns" style="margin-top:4px"><button class="btn block" onclick="closeSheet()">稍后再说</button></div>'; }
+  else { const s = skinById(rec.skinId); h = (rec.kind === 'rare' ? confetti() + '<div class="small" style="color:#B08A2A;font-weight:700">✦ 年度稀有皮肤 ' + s.n + '/' + RARE_N + '</div>' : '<div class="small muted">新皮肤已生成</div>') + '<h3 style="margin:4px 0">' + esc(s.name) + '</h3><div class="small muted">' + esc(s.sub) + '</div>' + skinPreview(s) + '<div class="small muted" style="text-align:center">永久解锁，可以先预览完整主题再决定是否应用。</div><div class="btns"><button class="btn grow" onclick="closeSheet();skinTry(\'' + s.id + '\')">预览</button><button class="btn primary grow" onclick="closeSheet();skinApply(\'' + s.id + '\')">立即应用</button></div><div class="btns" style="margin-top:4px"><button class="btn block" onclick="closeSheet()">稍后再说</button></div>'; }
   sheet('<div class="' + (rec.kind === 'rare' ? 'rare-res' : '') + '" style="position:relative">' + h + '</div>');
   render();
 }
@@ -180,7 +181,7 @@ function rvGacha(){
   h += '<div class="card"><div class="row"><b class="grow" style="font-size:14.5px">本周进度</b><span class="small muted">' + fmtD(w) + ' – ' + fmtD(addDays(w, 6)) + '</span></div>' + rs.map(r => '<div class="item"><span style="font-size:18px">' + (r.ok ? '✅' : '⬜') + '</span><div class="grow"><div class="t small">' + r.name + '（1 张）</div><div class="m">' + esc(r.now) + '</div></div></div>').join('')
     + '<div class="btns">' + (!ch ? '<button class="btn block sm" onclick="challengeSet()">＋ 设置本周挑战</button>' : !ch.done ? '<button class="btn sm grow" onclick="challengeSet()">修改挑战</button><button class="btn primary sm grow" onclick="challengeDone()">我完成了</button>' : '') + '</div><div class="small muted" style="margin-top:6px">前三项每周一自动结算；挑战由你自己确认，确认后马上发券。</div></div>';
   const rr = rareOf(y), got = rr.filter(s => own.has(s.id)).length;
-  h += '<div class="card"><div class="row"><b class="grow" style="font-size:14.5px">' + y + ' 年度稀有皮肤</b><span class="small" style="color:#B08A2A;font-weight:700">' + got + '/12</span></div><div class="rare-grid">' + rr.map(s => own.has(s.id) ? '<div onclick="skinTry(\'' + s.id + '\')" style="cursor:pointer">' + skinSwatch(s, 46) + '<div class="small">' + s.n + '</div></div>' : '<div><span class="swatch locked">?</span><div class="small muted">' + s.n + '</div></div>').join('') + '</div>' + (!RARE_READY ? '<div class="small muted" style="margin-top:6px">稀有皮肤正在设计中，设计好后开放。</div>' : today().slice(5,7) === '12' && got < 12 ? '<div class="small" style="color:#B08A2A;margin-top:6px">12 月保底：集齐前每次都会抽到一款还没有的稀有皮肤。</div>' : '') + '</div>';
+  h += '<div class="card"><div class="row"><b class="grow" style="font-size:14.5px">' + y + ' 年度稀有皮肤</b><span class="small" style="color:#B08A2A;font-weight:700">' + got + '/12</span></div><div class="rare-grid">' + rr.map(s => own.has(s.id) ? '<div onclick="skinTry(\'' + s.id + '\')" style="cursor:pointer">' + skinSwatch(s, 46) + '<div class="small">' + s.n + '</div></div>' : '<div><span class="swatch locked">?</span><div class="small muted">' + s.n + '</div></div>').join('') + '</div>' + (!RARE_READY ? '<div class="small muted" style="margin-top:6px">稀有皮肤正在设计中，设计好后开放。</div>' : today().slice(5,7) === '12' && got < RARE_N ? '<div class="small" style="color:#B08A2A;margin-top:6px">12 月保底：集齐前每次都会抽到一款还没有的稀有皮肤。</div>' : '') + '</div>';
   return h;
 }
 function challengeSet(){
