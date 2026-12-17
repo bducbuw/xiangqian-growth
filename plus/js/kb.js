@@ -50,18 +50,85 @@ function homeReviewSection(){
 
 /* ---------- 知识库首页 ---------- */
 let KBF = {q:'', subj:'', tag:'', st:'', fav:false, arch:false, tab:'cards'};
-function viewKB(q){
-  if (q && q.g !== undefined) KBF.goal = q.g || '';
-  const st = {};
-  liveCards().forEach(c => st[c.mastery||'new'] = (st[c.mastery||'new']||0) + 1);
-  const rq = reviewQueue();
-  let h = '<div class="topbar"><h1>知识库</h1><button class="iconbtn" onclick="kbMore()">⋯</button></div>';
+const kbScope = () => KBF.goal || '';
+const scopeCards = () => liveCards().filter(c => !kbScope() || (c.goalIds||[]).includes(kbScope()));
+const kbQS = () => kbScope() ? '?g=' + kbScope() : '';
+function scopeQueue(){
+  const q = reviewQueue(), g = kbScope(); if (!g) return q;
+  const ok = id => { const z = byId('clozes', id), c = z && byId('cards', z.cardId); return c && (c.goalIds||[]).includes(g); };
+  return {ids: q.ids.filter(ok), done: q.done.filter(ok), todo: q.todo.filter(ok), skipped: q.skipped.filter(ok), waiting: 0};
+}
+function viewKB(q, sub){
+  KBF.goal = (q && q.g) || '';
+  return sub === 'list' ? kbListView() : kbHub();
+}
+// 知识库主页：总知识库和每个目标的知识库共用
+function kbHub(){
+  const g = kbScope(), goal = g && byId('goals', g);
+  const cs = scopeCards(), st = {}; cs.forEach(c => st[c.mastery||'new'] = (st[c.mastery||'new']||0) + 1);
+  const rq = scopeQueue();
+  const subs = S.subjects.filter(sj => !g || cs.some(c => (c.subjectIds||[]).includes(sj.id)));
+  const tags = new Set(); cs.forEach(c => (c.tags||[]).forEach(t => tags.add(t)));
+  const tile = (ic, name, num, sub, click, badge) => '<div class="card gtile" onclick="' + click + '">' + (badge ? '<span class="gbadge">' + badge + '</span>' : '') + '<div class="gtile-i">' + ic + '</div><div style="min-width:0"><div class="gtile-n">' + name + '</div><div class="gtile-v">' + num + '</div><div class="small muted">' + sub + '</div></div></div>';
+  const back = g ? '#/goal/' + g : '#/me';
+  let h = '<div class="topbar"><button class="iconbtn" onclick="location.hash=\'' + back + '\'">‹</button><h1>' + (goal ? '知识与资料' : '知识库') + '</h1></div>';
+  if (goal) h += '<div class="small muted" style="margin:-4px 2px 8px">只显示「' + esc(goal.name) + '」相关的知识</div>';
+  h += '<input class="i" id="kbq" placeholder="搜索知识点名称、关键词、标签、题目" value="' + esc(KBF.q) + '" oninput="KBF.q=this.value;kbHubSearch()">';
+  h += '<div id="kbhs"></div><div id="kbtiles"><div class="gtiles">'
+    + tile('📇', '知识卡片', cs.length + ' 张', '已掌握 ' + (st.mastered||0) + ' · 待巩固 ' + (st.weak||0), 'location.hash=\'#/kb/list' + kbQS() + '\'')
+    + tile('🔁', '今日复习', rq.ids.length ? rq.done.length + ' / ' + rq.ids.length : '—', rq.ids.length ? (rq.todo.length || rq.skipped.length ? '点开始复习' : '今天已完成') : '今日无需复习', 'reviewStart(kbScope())', rq.todo.length || '')
+    + tile('➕', '新建与导入', '添加知识', '新建卡片 · 导入 JSON', 'kbAdd()')
+    + tile('🤖', 'AI 整理', '学习资料', '提示词 · 导出给 AI', 'kbAI()')
+    + tile('🗂️', '科目分类', subs.length + ' 个', g ? '这个目标用到的' : '一张卡可属于多个', 'subjManage()')
+    + tile('🏷️', '标签', tags.size + ' 个', '在用的标签', 'tagManage()')
+    + tile('📊', '统计', (st.mastered||0) + ' 张已掌握', '掌握情况与正确率', 'kbStats(kbScope())')
+    + tile('⚙️', '复习设置', '每天 ' + reviewLimit() + ' 道', '所有目标共用', 'kbLimit()')
+    + '</div>';
+  if (g){
+    const ts = S.tasks.filter(t => t.goalId === g && t.learnState && t.learnState !== 'imported');
+    if (ts.length) h += '<div class="card"><h4>学习整理状态</h4>' + ts.map(t => '<div class="item"><div class="grow"><div class="t">' + esc(t.title) + '</div><div class="m">' + LEARN_STATE[t.learnState] + '</div></div><button class="btn sm" onclick="learnToKB(\'' + t.id + '\')">' + (t.learnJson ? '继续导入' : '去整理') + '</button></div>').join('') + '</div>';
+  }
+  h += '</div>';
+  if (KBF.q) setTimeout(kbHubSearch, 0);
+  return h;
+}
+function kbHubSearch(){
+  const box = $('#kbhs'), tiles = $('#kbtiles'); if (!box) return;
+  if (!KBF.q.trim()){ box.innerHTML = ''; tiles.style.display = ''; return; }
+  tiles.style.display = 'none'; box.innerHTML = '<div id="kbres"></div>';
+  const keep = {subj: KBF.subj, st: KBF.st, tag: KBF.tag, fav: KBF.fav, arch: KBF.arch};
+  Object.assign(KBF, {subj:'', st:'', tag:'', fav:false, arch:false}); kbList(); Object.assign(KBF, keep);
+}
+function kbAdd(){
+  const g = kbScope();
+  const box = sheet('<h3>添加知识</h3><div class="btns" style="flex-direction:column"><button class="btn block primary" data-k="new">＋ 新建知识卡片</button><button class="btn block" data-k="imp">📥 导入 JSON</button><button class="btn block ghost" data-k="x">关闭</button></div>');
+  box.addEventListener('click', async e => { const b = e.target.closest('[data-k]'); if (!b) return; closeSheet(); await new Promise(r => setTimeout(r, 60));
+    if (b.dataset.k === 'new') cardEdit(null, g ? {goalIds:[g]} : undefined);
+    if (b.dataset.k === 'imp') kbImport('', g ? {goalId: g, after: () => render()} : undefined); });
+}
+function kbAI(){
+  const g = kbScope();
+  const box = sheet('<h3>让 AI 帮你整理</h3><div class="small muted">把课本、笔记交给外部 AI，整理成知识卡片和挖空题，再导入回来。</div><div class="btns" style="flex-direction:column"><button class="btn block" data-k="pr">📋 复制 AI 提示词</button><button class="btn block" data-k="ai">🤖 导出资料包（AI 协作）</button><button class="btn block ghost" data-k="x">关闭</button></div>');
+  box.addEventListener('click', async e => { const b = e.target.closest('[data-k]'); if (!b) return; closeSheet(); await new Promise(r => setTimeout(r, 60));
+    if (b.dataset.k === 'pr') kbPrompts(); if (b.dataset.k === 'ai') aiExport(g ? {type:'knowledge', goalId: g} : {type:'knowledge'}); });
+}
+async function kbLimit(){
+  const v = await promptBox('每天复习题数', '所有目标共用。题目过多时会顺延到之后，逾期题优先', String(reviewLimit())); if (v === null) return;
+  const n = parseInt(v); if (!(n > 0 && n <= 200)) return toast('请输入 1 到 200 之间的数字', true);
+  LS.set('reviewLimit', n); const q = LS.get('reviewDay', null);
+  if (q && q.day === today() && q.ids.length > n){ const dn = new Set(S.reviews.filter(r => r.day === today()).map(r => r.clozeId)); q.ids = q.ids.filter(id => dn.has(id)).concat(q.ids.filter(id => !dn.has(id))).slice(0, Math.max(n, q.ids.filter(id => dn.has(id)).length)); LS.set('reviewDay', q); }
+  toast('已设为每天 ' + n + ' 道'); render();
+}
+// 卡片列表页
+function kbListView(){
+  const g = kbScope();
+  let h = '<div class="topbar"><button class="iconbtn" onclick="location.hash=\'#/kb' + kbQS() + '\'">‹</button><h1>知识卡片</h1></div>';
   h += '<input class="i" id="kbq" placeholder="搜索知识点名称、关键词、标签" value="' + esc(KBF.q) + '" oninput="KBF.q=this.value;kbList()">';
-  h += '<div class="stats" style="margin:12px 0"><button class="stat" onclick="kbStats()"><small>知识卡片</small><b>' + liveCards().length + '</b><span>已掌握 ' + (st.mastered||0) + '</span></button><button class="stat" onclick="KBF.st=\'weak\';render()"><small>待巩固</small><b>' + (st.weak||0) + '</b><span>张</span></button><button class="stat" onclick="reviewStart()"><small>今日复习</small><b>' + (rq.ids.length ? rq.done.length + '/' + rq.ids.length : '—') + '</b><span>' + (rq.ids.length ? '道题' : '今日无需复习') + '</span></button></div>';
-  h += '<div class="tabs"><button class="' + (!KBF.subj ? 'on' : '') + '" onclick="KBF.subj=\'\';render()">全部</button>' + S.subjects.slice().sort((a,b) => (a.order||0) - (b.order||0)).map(s => '<button class="' + (KBF.subj === s.id ? 'on' : '') + '" onclick="KBF.subj=\'' + s.id + '\';render()">' + esc(s.name) + '</button>').join('') + '<button onclick="subjManage()">＋ 分类</button></div>';
+  const cs = scopeCards();
+  const subs = S.subjects.slice().sort((a,b) => (a.order||0) - (b.order||0)).filter(sj => !g || cs.some(c => (c.subjectIds||[]).includes(sj.id)));
+  h += '<div class="tabs" style="margin-top:10px"><button class="' + (!KBF.subj ? 'on' : '') + '" onclick="KBF.subj=\'\';render()">全部</button>' + subs.map(s => '<button class="' + (KBF.subj === s.id ? 'on' : '') + '" onclick="KBF.subj=\'' + s.id + '\';render()">' + esc(s.name) + '</button>').join('') + '<button onclick="subjManage()">＋ 分类</button></div>';
   h += '<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:4px"><select class="i" style="width:auto;padding:6px 10px;font-size:13px" onchange="KBF.st=this.value;render()"><option value="">全部状态</option>' + opt(MASTERY, KBF.st) + '</select><select class="i" style="width:auto;padding:6px 10px;font-size:13px" onchange="KBF.tag=this.value;render()"><option value="">全部标签</option>' + allTags().map(t => '<option' + (KBF.tag === t ? ' selected' : '') + '>' + esc(t) + '</option>').join('') + '</select><button class="btn sm' + (KBF.fav ? ' primary' : '') + '" onclick="KBF.fav=!KBF.fav;render()">★ 收藏</button><button class="btn sm' + (KBF.arch ? ' primary' : '') + '" onclick="KBF.arch=!KBF.arch;render()">归档</button></div>';
-  h += '<div id="kbres"></div>';
-  h += '<div class="btns"><button class="btn primary grow" onclick="cardEdit()">＋ 新建知识卡片</button><button class="btn grow" onclick="kbImport()">📥 导入 JSON</button></div><button class="btn block sm" style="margin-top:8px" onclick="kbPrompts()">📋 复制 AI 提示词（让 AI 帮你整理成卡片）</button>';
+  h += '<div id="kbres"></div><div class="btns"><button class="btn primary grow" onclick="cardEdit(null' + (g ? ', {goalIds:[\'' + g + '\']}' : '') + ')">＋ 新建知识卡片</button><button class="btn grow" onclick="kbAdd()">📥 导入 JSON</button></div>';
   setTimeout(kbList, 0);
   return h;
 }
@@ -78,13 +145,10 @@ function kbList(){
   if (kw){
     const hit = c => [c.title, c.keywords, (c.tags||[]).join(' ')].join(' ').toLowerCase().includes(kw);
     const cards = cs.filter(hit);
-    const zs = S.clozes.filter(z => { const c = byId('cards', z.cardId); return c && (KBF.arch ? c.archived : !c.archived) && [z.question, (z.answers||[]).join(' ')].join(' ').toLowerCase().includes(kw); });
-    const srcs = S.sources.filter(s => SRC_F.map(([k]) => s[k]||'').join(' ').toLowerCase().includes(kw));
+    const zs = S.clozes.filter(z => { const c = byId('cards', z.cardId); return c && (KBF.arch ? c.archived : !c.archived) && (!KBF.goal || (c.goalIds||[]).includes(KBF.goal)) && [z.question, (z.answers||[]).join(' ')].join(' ').toLowerCase().includes(kw); });
     h += '<div class="group-h">知识卡片 · ' + cards.length + '</div>' + (cards.length ? cards.map(cardRow).join('') : '<div class="empty">没有匹配的卡片。</div>');
     h += '<div class="group-h">挖空题 · ' + zs.length + '</div>' + (zs.length ? '<div class="card" style="padding:4px 14px">' + zs.slice(0, 30).map(z => '<div class="item" style="cursor:pointer" onclick="location.hash=\'#/card/' + z.cardId + '\'"><div class="grow"><div class="t small">' + esc(z.question) + '</div><div class="m">' + esc((byId('cards', z.cardId)||{}).title) + '</div></div></div>').join('') + '</div>' : '<div class="empty">没有匹配的题目。</div>');
-    h += '<div class="group-h">原始资料 · ' + srcs.length + '</div>' + (srcs.length ? '<div class="card" style="padding:4px 14px">' + srcs.map(srcRow).join('') + '</div>' : '<div class="empty">没有匹配的资料。</div>');
   } else {
-    if (KBF.goal) h += '<div class="alert info">只显示「' + esc((byId('goals', KBF.goal)||{}).name) + '」相关的知识。<button class="btn ghost sm" onclick="KBF.goal=\'\';kbList()">显示全部</button></div>';
     cs.sort((a,b) => (b.fav?1:0) - (a.fav?1:0) || (b.updatedAt||'').localeCompare(a.updatedAt||''));
     h += cs.length ? cs.map(cardRow).join('') : '<div class="card"><div class="empty">' + (S.cards.length ? '没有符合条件的卡片。' : '知识库还是空的。可以新建卡片，或导入外部 AI 整理好的 JSON。') + '</div></div>';
   }
@@ -99,19 +163,19 @@ function cardRow(c){
 function srcRow(s){ return '<div class="item"><div class="grow"><div class="t small">' + esc(srcTitle(s)) + '</div><div class="m">' + esc([s.author, s.publisher, s.chapter, s.page ? '第 ' + s.page + ' 页' : ''].filter(Boolean).join(' · ')) + (s.note ? '<br>' + esc(s.note) : '') + '</div>' + (s.url ? '<a class="small" href="' + esc(s.url) + '" target="_blank" rel="noopener">打开网址</a>' : '') + '</div></div>'; }
 const srcTitle = s => s.book || s.url || s.note || '未命名资料';
 function kbMore(){
-  const box = sheet('<h3>知识库</h3><div class="btns" style="flex-direction:column"><button class="btn block" data-k="pr">📋 AI 提示词</button><button class="btn block" data-k="stats">📊 知识库统计</button><button class="btn block" data-k="subj">🗂️ 管理科目分类</button><button class="btn block" data-k="tags">🏷️ 管理标签</button><button class="btn block" data-k="src">📎 资料索引</button><button class="btn block" data-k="lim">⚙️ 每天复习题数（现在 ' + reviewLimit() + ' 道）</button><button class="btn block" data-k="ai">🤖 让 AI 整理学习资料</button></div>');
+  const box = sheet('<h3>知识库</h3><div class="btns" style="flex-direction:column"><button class="btn block" data-k="pr">📋 AI 提示词</button><button class="btn block" data-k="stats">📊 知识库统计</button><button class="btn block" data-k="subj">🗂️ 管理科目分类</button><button class="btn block" data-k="tags">🏷️ 管理标签</button><button class="btn block" data-k="lim">⚙️ 每天复习题数（现在 ' + reviewLimit() + ' 道）</button><button class="btn block" data-k="ai">🤖 让 AI 整理学习资料</button></div>');
   box.addEventListener('click', async e => { const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k; closeSheet(); await new Promise(r => setTimeout(r, 60));
     if (k === 'pr') kbPrompts(); if (k === 'stats') kbStats(); if (k === 'subj') subjManage(); if (k === 'tags') tagManage(); if (k === 'src') srcList();
     if (k === 'ai') aiExport({type:'knowledge'});
     if (k === 'lim'){ const v = await promptBox('每天复习题数', '题目过多时会顺延到之后，逾期题优先', String(reviewLimit())); if (v !== null){ const n = parseInt(v); if (!(n > 0 && n <= 200)) return toast('请输入 1 到 200 之间的数字', true); LS.set('reviewLimit', n); const q = LS.get('reviewDay', null); if (q && q.day === today() && q.ids.length > n){ const dn = new Set(S.reviews.filter(r => r.day === today()).map(r => r.clozeId)); q.ids = q.ids.filter(id => dn.has(id)).concat(q.ids.filter(id => !dn.has(id))).slice(0, Math.max(n, q.ids.filter(id => dn.has(id)).length)); LS.set('reviewDay', q); } toast('已设为每天 ' + n + ' 道'); render(); } }
   });
 }
-function kbStats(){
-  const cs = liveCards(), st = {}; cs.forEach(c => st[c.mastery||'new'] = (st[c.mastery||'new']||0) + 1);
-  const since = addDays(today(), -6), rs = S.reviews.filter(r => r.day >= since && r.result !== 'skip');
+function kbStats(g){
+  const cs = g ? liveCards().filter(c => (c.goalIds||[]).includes(g)) : liveCards(), st = {}, cid = new Set(cs.map(c => c.id)); cs.forEach(c => st[c.mastery||'new'] = (st[c.mastery||'new']||0) + 1);
+  const since = addDays(today(), -6), rs = S.reviews.filter(r => r.day >= since && r.result !== 'skip' && (!g || cid.has(r.cardId)));
   const ok = rs.filter(r => r.result === 'right').length;
-  const zs = S.clozes.filter(z => { const c = byId('cards', z.cardId); return c && !c.archived; });
-  sheet('<h3>知识库统计</h3><dl class="kv"><dt>知识卡片</dt><dd>' + cs.length + ' 张（归档 ' + S.cards.filter(c => c.archived).length + ' 张）</dd>' + Object.keys(MASTERY).map(k => '<dt>' + MASTERY[k] + '</dt><dd>' + (st[k]||0) + ' 张</dd>').join('') + '<dt>挖空题</dt><dd>' + zs.length + ' 道</dd><dt>当前到期</dt><dd>' + zs.filter(z => z.next && z.next <= today()).length + ' 道</dd><dt>近 7 天复习</dt><dd>' + rs.length + ' 次，正确率 ' + (rs.length ? Math.round(ok / rs.length * 100) + '%' : '—') + '</dd><dt>累计复习</dt><dd>' + S.reviews.filter(r => r.result !== 'skip').length + ' 次</dd></dl><div class="btns"><button class="btn block" onclick="closeSheet()">关闭</button></div>');
+  const zs = S.clozes.filter(z => cid.has(z.cardId));
+  sheet('<h3>' + (g ? '这个目标的知识统计' : '知识库统计') + '</h3><dl class="kv"><dt>知识卡片</dt><dd>' + cs.length + ' 张' + (g ? '' : '（归档 ' + S.cards.filter(c => c.archived).length + ' 张）') + '</dd>' + Object.keys(MASTERY).map(k => '<dt>' + MASTERY[k] + '</dt><dd>' + (st[k]||0) + ' 张</dd>').join('') + '<dt>挖空题</dt><dd>' + zs.length + ' 道</dd><dt>当前到期</dt><dd>' + zs.filter(z => z.next && z.next <= today()).length + ' 道</dd><dt>近 7 天复习</dt><dd>' + rs.length + ' 次，正确率 ' + (rs.length ? Math.round(ok / rs.length * 100) + '%' : '—') + '</dd><dt>累计复习</dt><dd>' + S.reviews.filter(r => r.result !== 'skip' && (!g || cid.has(r.cardId))).length + ' 次</dd></dl><div class="btns"><button class="btn block" onclick="closeSheet()">关闭</button></div>');
 }
 
 /* ---------- 科目分类与标签 ---------- */
@@ -242,7 +306,7 @@ async function cardDelete(id){
     S.cards = S.cards.filter(x => x.id !== id); S.clozes = S.clozes.filter(z => z.cardId !== id); S.reviews = S.reviews.filter(r => r.cardId !== id);
     await commit([ev('kb', '彻底删除知识卡片「' + c.title + '」')]);
   }, '已删除');
-  location.hash = '#/kb';
+  location.hash = '#/kb/list' + kbQS();
 }
 function cardFav(id){ const c = byId('cards', id); act(() => commit([['cards', Object.assign({}, c, {fav: !c.fav})]]), c.fav ? '已取消收藏' : '已收藏'); }
 function cardMastery(id){
@@ -291,8 +355,9 @@ function newCloze(cardId){ return {id: uid('cz'), cardId, stage: 0, next: addDay
 
 /* ---------- 练习 ---------- */
 let PR = null;
-function reviewStart(){
-  const q = reviewQueue(); const ids = q.todo.concat(q.skipped);
+function reviewStart(g){
+  const keep = KBF.goal; if (typeof g === 'string') KBF.goal = g; else KBF.goal = '';
+  const q = scopeQueue(); KBF.goal = keep; const ids = q.todo.concat(q.skipped);
   if (!ids.length) return toast(q.ids.length ? '今天的复习已经完成了' : '今日无需复习');
   practiceStart(ids, 'daily');
 }
@@ -410,7 +475,7 @@ function kbPreview(p, ctx){
     items.push(ev('kb', '导入 ' + made.length + ' 张知识卡片' + (t ? '（来自学习任务「' + t.title + '」）' : ctx.collabId ? '（来自 AI 协作）' : ''), {goalId: goal || undefined, taskId: ctx.taskId}));
     closeSheet();
     await act(() => commit(items), '已存入知识库：' + made.length + ' 张卡片');
-    if (ctx.after) ctx.after(); else location.hash = '#/kb';
+    if (ctx.after) ctx.after(); else location.hash = '#/kb/list' + kbQS();
   };
 }
 // 第一阶段保存过、还没入库的学习资料
@@ -421,18 +486,7 @@ function learnToKB(taskId){
 }
 
 /* ---------- 目标页：知识与资料 ---------- */
-function gKnowV2(g){
-  const cs = S.cards.filter(c => !c.archived && (c.goalIds||[]).includes(g.id));
-  const st = {}; cs.forEach(c => st[c.mastery||'new'] = (st[c.mastery||'new']||0) + 1);
-  let h = '<div class="card"><div class="row"><h4 class="grow">知识与资料</h4><button class="btn sm" onclick="location.hash=\'#/kb?g=' + g.id + '\'">在知识库查看</button></div><div class="small muted">' + cs.length + ' 张卡片 · 已掌握 ' + (st.mastered||0) + ' · 待巩固 ' + (st.weak||0) + '</div></div>';
-  h += cs.length ? cs.slice(0, 20).map(cardRow).join('') + (cs.length > 20 ? '<div class="small muted">还有 ' + (cs.length - 20) + ' 张，去知识库查看。</div>' : '') : '<div class="card"><div class="empty">还没有和这个目标关联的知识卡片。</div></div>';
-  h += '<div class="btns"><button class="btn primary grow" onclick="cardEdit(null, {goalIds:[\'' + g.id + '\']})">＋ 新建卡片</button><button class="btn grow" onclick="kbImport(\'\', {goalId:\'' + g.id + '\', after: () => render()})">📥 导入 JSON</button></div>';
-  const ts = S.tasks.filter(t => t.goalId === g.id && t.learnState && t.learnState !== 'imported');
-  if (ts.length) h += '<div class="card"><h4>学习整理状态</h4>' + ts.map(t => '<div class="item"><div class="grow"><div class="t">' + esc(t.title) + '</div><div class="m">' + LEARN_STATE[t.learnState] + '</div></div><button class="btn sm" onclick="learnToKB(\'' + t.id + '\')">' + (t.learnJson ? '入库' : '去整理') + '</button></div>').join('') + '</div>';
-  return h;
-}
-
-/* ---------- 知识库 AI 提示词（复制给外部 AI，返回 JSON 后用「导入 JSON」） ---------- */
+function gKnowV2(g){ KBF.goal = g.id; return kbHub().replace(/^<div class="topbar">.*?<\/div>/, ''); }
 const KB_FMT = '{\n  "cards": [\n    {\n      "title": "知识点名称",\n      "core": "核心内容（一两句话说清楚）",\n      "key_points": "重点",\n      "difficulties": "难点",\n      "examples": "例子",\n      "pitfalls": "易错点",\n      "tags": ["重点"],\n      "related": ["相关知识点名称"],\n      "cloze": [\n        {"question": "把关键词换成 ____ 的句子", "answers": ["正确答案", "其他可接受的写法"], "explanation": "解析"}\n      ]\n    }\n  ]\n}';
 const KB_RULES = '输出要求（非常重要）：\n1. 只输出一个合法的 JSON 对象，结构严格按照下面的格式。\n2. 不要使用 Markdown，不要用 ``` 包裹，不要加标题、解释或任何 JSON 以外的文字。\n3. 每张卡片只讲一个知识点；title 和 core 必须填写，其他字段没有内容就填空字符串或空数组。\n4. 每张卡片配 1 到 3 道挖空题，挖空处用 ____（四个下划线）表示，每个 ____ 只挖一个关键词；answers 列出所有可接受的写法（同义词、简称、中英文）。\n5. tags 从「重点、高频考点、易错、难点、需要理解、记忆困难」里选，也可以自定义。\n6. related 写本次其他卡片的名称，方便自动关联。\n7. 内容必须准确，不确定的地方不要编造，宁可少写。\n8. 内容很多时可以直接生成 .json 文件供下载。\n\n格式：\n' + KB_FMT;
 const KB_PROMPTS = [
