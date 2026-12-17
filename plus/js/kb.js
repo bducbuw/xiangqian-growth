@@ -61,7 +61,7 @@ function viewKB(q){
   h += '<div class="tabs"><button class="' + (!KBF.subj ? 'on' : '') + '" onclick="KBF.subj=\'\';render()">全部</button>' + S.subjects.slice().sort((a,b) => (a.order||0) - (b.order||0)).map(s => '<button class="' + (KBF.subj === s.id ? 'on' : '') + '" onclick="KBF.subj=\'' + s.id + '\';render()">' + esc(s.name) + '</button>').join('') + '<button onclick="subjManage()">＋ 分类</button></div>';
   h += '<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:4px"><select class="i" style="width:auto;padding:6px 10px;font-size:13px" onchange="KBF.st=this.value;render()"><option value="">全部状态</option>' + opt(MASTERY, KBF.st) + '</select><select class="i" style="width:auto;padding:6px 10px;font-size:13px" onchange="KBF.tag=this.value;render()"><option value="">全部标签</option>' + allTags().map(t => '<option' + (KBF.tag === t ? ' selected' : '') + '>' + esc(t) + '</option>').join('') + '</select><button class="btn sm' + (KBF.fav ? ' primary' : '') + '" onclick="KBF.fav=!KBF.fav;render()">★ 收藏</button><button class="btn sm' + (KBF.arch ? ' primary' : '') + '" onclick="KBF.arch=!KBF.arch;render()">归档</button></div>';
   h += '<div id="kbres"></div>';
-  h += '<div class="btns"><button class="btn primary grow" onclick="cardEdit()">＋ 新建知识卡片</button><button class="btn grow" onclick="kbImport()">📥 导入 JSON</button></div>';
+  h += '<div class="btns"><button class="btn primary grow" onclick="cardEdit()">＋ 新建知识卡片</button><button class="btn grow" onclick="kbImport()">📥 导入 JSON</button></div><button class="btn block sm" style="margin-top:8px" onclick="kbPrompts()">📋 复制 AI 提示词（让 AI 帮你整理成卡片）</button>';
   setTimeout(kbList, 0);
   return h;
 }
@@ -99,9 +99,9 @@ function cardRow(c){
 function srcRow(s){ return '<div class="item"><div class="grow"><div class="t small">' + esc(srcTitle(s)) + '</div><div class="m">' + esc([s.author, s.publisher, s.chapter, s.page ? '第 ' + s.page + ' 页' : ''].filter(Boolean).join(' · ')) + (s.note ? '<br>' + esc(s.note) : '') + '</div>' + (s.url ? '<a class="small" href="' + esc(s.url) + '" target="_blank" rel="noopener">打开网址</a>' : '') + '</div></div>'; }
 const srcTitle = s => s.book || s.url || s.note || '未命名资料';
 function kbMore(){
-  const box = sheet('<h3>知识库</h3><div class="btns" style="flex-direction:column"><button class="btn block" data-k="stats">📊 知识库统计</button><button class="btn block" data-k="subj">🗂️ 管理科目分类</button><button class="btn block" data-k="tags">🏷️ 管理标签</button><button class="btn block" data-k="src">📎 资料索引</button><button class="btn block" data-k="lim">⚙️ 每天复习题数（现在 ' + reviewLimit() + ' 道）</button><button class="btn block" data-k="ai">🤖 让 AI 整理学习资料</button></div>');
+  const box = sheet('<h3>知识库</h3><div class="btns" style="flex-direction:column"><button class="btn block" data-k="pr">📋 AI 提示词</button><button class="btn block" data-k="stats">📊 知识库统计</button><button class="btn block" data-k="subj">🗂️ 管理科目分类</button><button class="btn block" data-k="tags">🏷️ 管理标签</button><button class="btn block" data-k="src">📎 资料索引</button><button class="btn block" data-k="lim">⚙️ 每天复习题数（现在 ' + reviewLimit() + ' 道）</button><button class="btn block" data-k="ai">🤖 让 AI 整理学习资料</button></div>');
   box.addEventListener('click', async e => { const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k; closeSheet(); await new Promise(r => setTimeout(r, 60));
-    if (k === 'stats') kbStats(); if (k === 'subj') subjManage(); if (k === 'tags') tagManage(); if (k === 'src') srcList();
+    if (k === 'pr') kbPrompts(); if (k === 'stats') kbStats(); if (k === 'subj') subjManage(); if (k === 'tags') tagManage(); if (k === 'src') srcList();
     if (k === 'ai') aiExport({type:'knowledge'});
     if (k === 'lim'){ const v = await promptBox('每天复习题数', '题目过多时会顺延到之后，逾期题优先', String(reviewLimit())); if (v !== null){ const n = parseInt(v); if (!(n > 0 && n <= 200)) return toast('请输入 1 到 200 之间的数字', true); LS.set('reviewLimit', n); const q = LS.get('reviewDay', null); if (q && q.day === today() && q.ids.length > n){ const dn = new Set(S.reviews.filter(r => r.day === today()).map(r => r.clozeId)); q.ids = q.ids.filter(id => dn.has(id)).concat(q.ids.filter(id => !dn.has(id))).slice(0, Math.max(n, q.ids.filter(id => dn.has(id)).length)); LS.set('reviewDay', q); } toast('已设为每天 ' + n + ' 道'); render(); } }
   });
@@ -373,7 +373,7 @@ function parseKnowledge(obj){
 }
 function kbImport(raw0, ctx){
   ctx = ctx || {};
-  const box = sheet('<h3>导入知识 JSON</h3><label class="f">粘贴外部 AI 整理好的 JSON</label><textarea class="i" name="raw" style="min-height:130px;font-family:monospace;font-size:12.5px">' + esc(raw0||'') + '</textarea><div class="btns"><label class="btn grow" style="text-align:center">选择 JSON 文件<input type="file" accept=".json,application/json,text/plain" style="display:none" data-f></label><button class="btn primary grow" data-ok>检查并预览</button></div><div id="kchk"></div>');
+  const box = sheet('<h3>导入知识 JSON</h3><div class="small muted">还没有 JSON？<a href="javascript:void 0" onclick="closeSheet();setTimeout(kbPrompts,60)" style="color:var(--forest)">先复制 AI 提示词</a></div><label class="f">粘贴外部 AI 整理好的 JSON</label><textarea class="i" name="raw" style="min-height:130px;font-family:monospace;font-size:12.5px">' + esc(raw0||'') + '</textarea><div class="btns"><label class="btn grow" style="text-align:center">选择 JSON 文件<input type="file" accept=".json,application/json,text/plain" style="display:none" data-f></label><button class="btn primary grow" data-ok>检查并预览</button></div><div id="kchk"></div>');
   $('[data-f]', box).onchange = e => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { $('[name=raw]', box).value = r.result; }; r.readAsText(f); };
   $('[data-ok]', box).onclick = () => {
     const raw = $('[name=raw]', box).value; let obj;
@@ -430,4 +430,27 @@ function gKnowV2(g){
   const ts = S.tasks.filter(t => t.goalId === g.id && t.learnState && t.learnState !== 'imported');
   if (ts.length) h += '<div class="card"><h4>学习整理状态</h4>' + ts.map(t => '<div class="item"><div class="grow"><div class="t">' + esc(t.title) + '</div><div class="m">' + LEARN_STATE[t.learnState] + '</div></div><button class="btn sm" onclick="learnToKB(\'' + t.id + '\')">' + (t.learnJson ? '入库' : '去整理') + '</button></div>').join('') + '</div>';
   return h;
+}
+
+/* ---------- 知识库 AI 提示词（复制给外部 AI，返回 JSON 后用「导入 JSON」） ---------- */
+const KB_FMT = '{\n  "cards": [\n    {\n      "title": "知识点名称",\n      "core": "核心内容（一两句话说清楚）",\n      "key_points": "重点",\n      "difficulties": "难点",\n      "examples": "例子",\n      "pitfalls": "易错点",\n      "tags": ["重点"],\n      "related": ["相关知识点名称"],\n      "cloze": [\n        {"question": "把关键词换成 ____ 的句子", "answers": ["正确答案", "其他可接受的写法"], "explanation": "解析"}\n      ]\n    }\n  ]\n}';
+const KB_RULES = '输出要求（非常重要）：\n1. 只输出一个合法的 JSON 对象，结构严格按照下面的格式。\n2. 不要使用 Markdown，不要用 ``` 包裹，不要加标题、解释或任何 JSON 以外的文字。\n3. 每张卡片只讲一个知识点；title 和 core 必须填写，其他字段没有内容就填空字符串或空数组。\n4. 每张卡片配 1 到 3 道挖空题，挖空处用 ____（四个下划线）表示，每个 ____ 只挖一个关键词；answers 列出所有可接受的写法（同义词、简称、中英文）。\n5. tags 从「重点、高频考点、易错、难点、需要理解、记忆困难」里选，也可以自定义。\n6. related 写本次其他卡片的名称，方便自动关联。\n7. 内容必须准确，不确定的地方不要编造，宁可少写。\n8. 内容很多时可以直接生成 .json 文件供下载。\n\n格式：\n' + KB_FMT;
+const KB_PROMPTS = [
+  {k:'organize', name:'整理学习资料', desc:'把教材、笔记、课件文字整理成卡片和挖空题', ph:'粘贴要整理的内容（也可以之后在 AI 对话里再发图片或文件）', make: c => '你是我的学习助手。请把下面的学习资料整理成知识卡片和挖空题，方便我导入学习 App 复习。\n\n学习资料：\n' + (c || '（见我接下来发送的图片 / 文件）') + '\n\n' + KB_RULES},
+  {k:'chapter', name:'按章节生成', desc:'只知道考试和章节名，让 AI 按考点整理', ph:'比如：执业兽医资格考试 · 兽医药理学 · 抗微生物药', make: c => '你是熟悉考试大纲的学习助手。请按考试常考的考点，整理「' + (c || '在这里写考试和章节') + '」的核心知识，生成知识卡片和挖空题。\n\n额外要求：优先整理高频考点和容易混淆的内容；只写你确定准确的内容，不确定的不要写。\n\n' + KB_RULES},
+  {k:'mistake', name:'整理错题', desc:'把做错的题变成易错点卡片', ph:'粘贴错题：题目、我的答案、正确答案', make: c => '你是我的学习助手。下面是我做错的题目。请找出每道题背后的知识点，整理成知识卡片：pitfalls 写清楚我错在哪里、怎样区分；挖空题要针对我容易错的地方；tags 加上「易错」。\n\n错题：\n' + (c || '（见我接下来发送的内容）') + '\n\n' + KB_RULES},
+  {k:'cloze', name:'只出挖空题', desc:'已有知识点，让 AI 多出几道练习', ph:'粘贴知识点或卡片内容', make: c => '你是我的学习助手。请根据下面的知识点出挖空题，每个知识点一张卡片，每张 2 到 3 道挖空题，从不同角度考查。core 简要概括知识点即可。\n\n知识点：\n' + (c || '（见我接下来发送的内容）') + '\n\n' + KB_RULES},
+  {k:'confuse', name:'对比易混淆知识', desc:'把容易搞混的几个概念放在一起对比', ph:'比如：青霉素 和 头孢菌素 的区别', make: c => '你是我的学习助手。请对比下面这些容易混淆的知识点，每个概念一张卡片：pitfalls 写清楚和其他概念的区别，related 互相填写对方名称，挖空题重点考区别。\n\n要对比的内容：' + (c || '（在这里写要对比的概念）') + '\n\n' + KB_RULES},
+  {k:'explain', name:'讲懂一个知识点', desc:'看不懂时用，普通对话，不用导入', ph:'写下看不懂的知识点或句子', make: c => '我在备考，下面这个知识点我看不太懂。请用通俗的话给我讲明白：\n1. 一句话说清楚它是什么；\n2. 用一个生活中的例子打比方；\n3. 考试一般怎么考、容易错在哪里；\n4. 给我一个好记的记忆方法。\n不要太长，不确定的内容请直接说明。\n\n知识点：' + (c || '（在这里写）')}
+];
+function kbPrompts(content, back){
+  const box = sheet('<h3>AI 提示词</h3><div class="small muted">选一个场景 → 填内容（选填）→ 复制，粘贴到豆包、DeepSeek、ChatGPT 等。AI 返回 JSON 后，在知识库点「📥 导入 JSON」粘贴即可。</div>'
+    + '<label class="f">场景</label><select class="i" name="k">' + KB_PROMPTS.map(p => '<option value="' + p.k + '">' + p.name + '</option>').join('') + '</select><div class="small muted" id="pdesc"></div>'
+    + '<label class="f">内容（选填）</label><textarea class="i" name="c" style="min-height:90px">' + esc(content||'') + '</textarea>'
+    + '<label class="f">预览</label><textarea class="i" name="pv" readonly style="min-height:140px;font-size:12.5px;background:var(--leaf2)"></textarea>'
+    + '<div class="btns"><button class="btn primary grow" data-cp>复制提示词</button><button class="btn grow" data-im>去导入 JSON</button></div>');
+  const draw = () => { const p = KB_PROMPTS.find(x => x.k === $('[name=k]', box).value); $('#pdesc', box).textContent = p.desc; $('[name=c]', box).placeholder = p.ph; $('[name=pv]', box).value = p.make($('[name=c]', box).value.trim()); };
+  $('[name=k]', box).onchange = draw; $('[name=c]', box).oninput = draw; draw();
+  $('[data-cp]', box).onclick = async () => { const t = $('[name=pv]', box).value; try { await navigator.clipboard.writeText(t); toast('已复制，粘贴到 AI 对话框即可'); } catch(e){ const a = $('[name=pv]', box); a.removeAttribute('readonly'); a.select(); try { document.execCommand('copy'); toast('已复制'); } catch(_){ toast('请长按预览框手动复制', true); } } };
+  $('[data-im]', box).onclick = () => { closeSheet(); setTimeout(() => back ? back() : kbImport(), 60); };
 }

@@ -177,7 +177,7 @@ function gGrowth(g){
   const ts = S.tasks.filter(t => t.goalId === g.id && t.status !== 'superseded');
   const done = ts.filter(t => t.status === 'done').length, can = ts.filter(t => t.status === 'cancelled').length;
   return '<div class="stats"><div class="stat"><small>目标进度</small><b>' + goalProgress(g.id) + '%</b></div><div class="stat"><small>完成任务</small><b>' + done + '</b><span>共 ' + ts.length + ' 项</span></div><div class="stat"><small>取消任务</small><b>' + can + '</b></div></div>'
-    + '<div class="card"><h4>进度变化历史</h4>' + (pg.length ? pg.map(p => '<div class="item"><div class="grow"><div class="t">' + p.from + '% → ' + p.to + '%</div><div class="m">' + esc(p.reason) + ' · ' + fmtT(p.at) + (p.planVersion ? ' · 计划 ' + p.planVersion : '') + ' · ' + esc(p.source) + '</div></div></div>').join('') : '<div class="empty">进度还没有变化。</div>') + '</div><div class="small muted" style="text-align:center">完整的成长档案（复盘、周月总结、趋势图）将在第三阶段开放。</div>';
+    + '<div class="card"><h4>进度变化历史</h4>' + (pg.length ? pg.map(p => '<div class="item"><div class="grow"><div class="t">' + p.from + '% → ' + p.to + '%</div><div class="m">' + esc(p.reason) + ' · ' + fmtT(p.at) + (p.planVersion ? ' · 计划 ' + p.planVersion : '') + ' · ' + esc(p.source) + '</div></div></div>').join('') : '<div class="empty">进度还没有变化。</div>') + '</div>' + goalGrowthExtra(g);
 }
 
 function daysBetween(a, b){ return Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 864e5); }
@@ -209,4 +209,14 @@ function goalDates(id, field){
   };
   inp.onblur = () => setTimeout(() => inp.remove(), 1500);
   try { inp.showPicker(); } catch(e){ inp.focus(); inp.click(); }
+}
+
+function goalGrowthExtra(g){
+  const wk = buckets('week', 8).map(b => { const ts = S.tasks.filter(t => t.goalId === g.id && t.status !== 'superseded' && t.status !== 'cancelled' && t.date >= b.from && t.date <= (b.to < today() ? b.to : today())); return {label: b.label, v: ts.length ? Math.round(ts.filter(t => t.status === 'done').length / ts.length * 100) : null}; });
+  const cids = new Set(S.cards.filter(c => (c.goalIds||[]).includes(g.id)).map(c => c.id));
+  const rv = S.reviews.filter(r => cids.has(r.cardId) && r.result !== 'skip'), ok = rv.filter(r => r.result === 'right').length;
+  const sc = S.scores.filter(s => s.goalId === g.id).sort((a,b) => b.date.localeCompare(a.date));
+  let h = chartCard('近 8 周计划完成率', '只统计这个目标的正式任务', chart(wk.map(x => x.label), wk.map(x => x.v), {max: 100, ref: refPlan(), unit: '%'}));
+  h += '<div class="card"><b style="font-size:14.5px">知识与测试</b><div class="small" style="margin-top:4px">关联卡片 ' + cids.size + ' 张 · 复习 ' + rv.length + ' 题' + (rv.length ? '，正确率 ' + Math.round(ok / rv.length * 100) + '%' : '') + '</div>' + (sc.length ? sc.slice(0, 5).map(s => '<div class="small">' + fmtD(s.date) + ' · ' + esc(s.name) + ' · ' + s.score + '/' + s.total + '（' + Math.round(s.score / s.total * 100) + '%）</div>').join('') : '<div class="small muted">还没有关联这个目标的测试成绩。</div>') + '</div>';
+  return h + '<button class="btn block" onclick="location.hash=\'#/growth\'">📈 查看完整成长档案（复盘、周月总结、年度报告）</button>';
 }

@@ -65,10 +65,11 @@ function moveTask(t){
 function openLearn(t){
   const box = sheet('<h3>学习：' + esc(t.title) + '</h3>' + (t.content ? '<div class="card" style="box-shadow:none"><div class="small muted">今天的学习内容</div>' + esc(t.content) + '</div>' : '')
     + '<label class="f">粘贴外部 AI 整理好的 JSON（知识卡片 / 挖空题）</label><textarea class="i" name="json" style="min-height:120px;font-family:monospace;font-size:13px" placeholder="{ &quot;cards&quot;: [ ... ] }">' + esc(t.learnJson||'') + '</textarea>'
-    + '<div id="jchk"></div><div class="small muted">检查通过后会先预览卡片和挖空题，你确认后才存入知识库，同时完成这项学习任务。</div><div class="btns"><button class="btn sm" data-ai>📤 生成给 AI 的整理资料包</button></div>'
+    + '<div id="jchk"></div><div class="small muted">检查通过后会先预览卡片和挖空题，你确认后才存入知识库，同时完成这项学习任务。</div><div class="btns"><button class="btn sm" data-pr>📋 复制 AI 提示词</button><button class="btn sm" data-ai>📤 生成资料包</button></div>'
     + '<div class="btns"><button class="btn primary block" data-j>检查并保存资料，完成学习</button></div>'
     + '<div class="btns"><button class="btn grow" data-l>我已学完，稍后整理</button><button class="btn grow" data-p>保存待整理</button></div>'
     + '<div class="small muted" style="margin-top:6px">「我已学完，稍后整理」= 学习完成、知识还没整理；「保存待整理」= 只保存记录，学习还没完成。</div>');
+  $('[data-pr]', box).onclick = () => { closeSheet(); setTimeout(() => kbPrompts([t.title, t.content].filter(Boolean).join('：'), () => openLearn(byId('tasks', t.id))), 60); };
   $('[data-ai]', box).onclick = () => { closeSheet(); setTimeout(() => aiExport({type:'knowledge', goalId: t.goalId, taskId: t.id}), 60); };
   $('[data-j]', box).onclick = () => {
     const raw = $('[name=json]', box).value.trim();

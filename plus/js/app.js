@@ -1,5 +1,5 @@
 // Growth 2.0 Plus · 路由与启动
-const APP_VER = 'v5';
+const APP_VER = 'v6';
 const NAV = [['home','🏠','首页'],['goals','🎯','目标'],['plans','🗓️','计划'],['kb','📚','知识库'],['me','🌱','我的']];
 let _lastRoute = '', _scroll = {};
 function parseRoute(){
