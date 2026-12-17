@@ -149,3 +149,13 @@ body.rare-skin .nav a.on{color:#9A7420}
 .confetti{position:absolute;inset:-20px 0 auto 0;height:0;pointer-events:none}
 .confetti i{position:absolute;top:0;width:7px;height:11px;border-radius:2px;animation:conf 1.8s ease-in forwards}
 @keyframes conf{from{transform:translateY(-10px);opacity:1}to{transform:translateY(240px) rotate(300deg);opacity:0}}
+.gtiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.gtile{margin:0;padding:12px;position:relative;display:flex;gap:10px;align-items:center;cursor:pointer}
+.gtile-i{font-size:24px;flex:none}
+.gtile-n{font-weight:700;font-size:14px}
+.gtile-v{color:var(--forest);font-weight:700;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gbadge{position:absolute;right:8px;top:8px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--warnbg);color:var(--warn);font-size:11px;line-height:18px;text-align:center}
+.dlink{border-bottom:1px dashed var(--sage);cursor:pointer;color:var(--ink,#26302A)}
+.bar.warnbar i{background:var(--warn)}
+.mini.danger{color:var(--danger);border-color:#E9C3BB}
+.timeline .ev.note:before{background:var(--leaf)}

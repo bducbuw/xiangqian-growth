@@ -9,7 +9,7 @@ function viewGoals(){
   if (mains.length) h += '<div class="group-h">主要目标</div><div class="tree">' + mains.map(g => goalCard(g) + '<div class="child">' + childrenOf(g.id).filter(c => c.status === 'active' || c.status === 'paused').map(goalCard).join('') + '</div>').join('') + '</div>';
   if (orphanSubs.length) h += '<div class="group-h">未关联的小目标</div>' + orphanSubs.map(goalCard).join('');
   if (indep.length) h += '<div class="group-h">独立目标</div>' + indep.map(goalCard).join('');
-  if (hist.length) h += section('ghist', '历史目标', hist.map(goalCard).join(''), {closed: true, count: hist.length});
+  if (hist.length) h += section('ghist', '历史目标', hist.map(g => '<div style="position:relative">' + goalCard(g) + '<button class="mini danger" style="position:absolute;right:12px;bottom:12px" onclick="event.stopPropagation();goalDelete(\'' + g.id + '\')">删除</button></div>').join(''), {closed: true, count: hist.length});
   return h;
 }
 function goalCard(g){
@@ -18,7 +18,7 @@ function goalCard(g){
   if (g.kind === 'sub') return '<div class="card" onclick="location.hash=\'#/goal/' + g.id + '\'" style="cursor:pointer;padding:11px 13px"><div class="row"><b class="grow" style="font-size:14px">' + esc(g.name) + '</b><span class="tag ' + st + '">' + GOAL_STATUS[g.status] + '</span></div>' + bar(p) + '<div class="small muted" style="margin-top:4px">' + p + '% · ' + esc(currentStage(g.id)) + (parentsOf(g.id).length > 1 ? ' · 关联 ' + parentsOf(g.id).length + ' 个主要目标' : '') + '</div></div>';
   return '<div class="card" onclick="location.hash=\'#/goal/' + g.id + '\'" style="cursor:pointer"><div class="row"><h4 class="grow">' + esc(g.name) + '</h4><span class="tag ' + st + '">' + GOAL_STATUS[g.status] + '</span></div>'
     + '<div class="row" style="margin:6px 0 4px"><div class="grow">' + bar(p) + '</div><b style="color:var(--forest)">' + p + '%</b></div>'
-    + '<div class="small muted">当前阶段：' + esc(currentStage(g.id)) + ' · 阶段成果 ' + passed + '/' + os.length + (g.deadline ? ' · ' + daysLeftText(g) : '') + (g.kind === 'main' ? ' · 小目标 ' + childrenOf(g.id).length + ' 个' : '') + '</div></div>';
+    + '<div class="small muted">' + (os.length ? '当前阶段：' + esc(currentStage(g.id)) + ' · 阶段成果 ' + passed + '/' + os.length : '按任务完成率计算') + (g.deadline ? ' · ' + daysLeftText(g) : '') + (g.kind === 'main' ? ' · 小目标 ' + childrenOf(g.id).length + ' 个' : '') + '</div></div>';
 }
 function goalCreate(){
   const box = sheet('<h3>新目标</h3><label class="f">目标名称</label><input class="i" name="name" placeholder="例如：完成执业兽医考试备考"><label class="f">最终想达到的结果</label><textarea class="i" name="result" placeholder="例如：2027 年考试一次通过"></textarea>'
@@ -38,19 +38,42 @@ function goalCreate(){
     closeSheet(); await act(() => commit(items), '目标已创建'); location.hash = '#/goal/' + g.id;
   };
 }
-const GTABS = {overview:'目标概况', outcomes:'阶段成果', plan:'目标计划', know:'知识与资料', log:'执行记录', growth:'成长档案'};
+const GTABS = {outcomes:'阶段成果', plan:'目标计划', know:'知识与资料', growth:'成长档案', info:'目标信息'};
 function viewGoal(id, tab){
   const g = byId('goals', id); if (!g) return '<div class="topbar"><button class="iconbtn" onclick="history.back()">‹</button><h1>目标不存在</h1></div>';
-  tab = GTABS[tab] ? tab : 'overview';
+  if (!GTABS[tab]) return goalHub(g);
+  let h = '<div class="topbar"><button class="iconbtn" onclick="location.hash=\'#/goal/' + g.id + '\'">‹</button><h1>' + GTABS[tab] + '</h1></div>';
+  h += ({outcomes: gOutcomes, plan: gPlan, know: gKnow, growth: gGrowth, info: gOverview})[tab](g);
+  return h;
+}
+function goalHub(g){
+  const go = k => 'location.hash=\'#/goal/' + g.id + '/' + k + '\'';
+  const tile = (ic, name, num, sub, click, badge) => '<div class="card gtile" onclick="' + click + '">' + (badge ? '<span class="gbadge">' + badge + '</span>' : '') + '<div class="gtile-i">' + ic + '</div><div style="min-width:0"><div class="gtile-n">' + name + '</div><div class="gtile-v">' + num + '</div><div class="small muted">' + sub + '</div></div></div>';
+  const os = outcomesOf(g.id), passed = os.filter(o => o.status === 'passed').length;
+  const ap = activePlan(g.id), drafts = plansOf(g.id).filter(p => p.state === 'draft');
+  let planNum = '—', planSub = '还没有计划';
+  if (ap){ const ts = S.tasks.filter(t => t.planId === ap.id); planNum = ts.filter(t => t.status === 'done').length + ' / ' + ts.length; planSub = esc(ap.versionName || 'V' + ap.version) + ' 生效中'; }
+  else if (drafts.length){ planNum = drafts.length + ' 份'; planSub = '草案待生效'; }
+  const cs = S.cards.filter(c => !c.archived && (c.goalIds||[]).includes(g.id)), ms = cs.filter(c => c.mastery === 'mastered').length;
+  const wf = weekStart(today()), wts = S.tasks.filter(t => t.goalId === g.id && t.status !== 'superseded' && t.status !== 'cancelled' && t.date >= wf && t.date <= today());
+  const wp = wts.length ? Math.round(wts.filter(t => t.status === 'done').length / wts.length * 100) + '%' : '—';
+  const cl = S.collabs.filter(c => c.goalId === g.id), pend = cl.filter(c => c.state === 'waiting' || c.state === 'review').length;
   let h = '<div class="topbar"><button class="iconbtn" onclick="location.hash=\'#/goals\'">‹</button><h1>' + esc(g.name) + '</h1><button class="iconbtn" onclick="goalMenu(\'' + g.id + '\')">⋯</button></div>';
-  h += '<div class="tabs">' + Object.entries(GTABS).map(([k,v]) => '<button class="' + (k === tab ? 'on' : '') + '" onclick="location.replace(\'#/goal/' + g.id + '/' + k + '\')">' + v + '</button>').join('') + '</div>';
-  h += ({overview: gOverview, outcomes: gOutcomes, plan: gPlan, know: gKnow, log: gLog, growth: gGrowth})[tab](g);
+  h += countdownCard(g);
+  h += '<div class="gtiles">'
+    + tile('🏁', '阶段成果', os.length ? passed + ' / ' + os.length : '—', os.length ? '已达标' : '还没设置', go('outcomes'))
+    + tile('📅', '目标计划', planNum, planSub, go('plan'))
+    + tile('📚', '知识与资料', cs.length + ' 张', '已掌握 ' + ms, go('know'))
+    + tile('🌱', '成长档案', wp, '本周完成率', go('growth'))
+    + tile('🤖', 'AI 协作', cl.length + ' 条', pend ? pend + ' 条待处理' : '协作记录', 'location.hash=\'#/ai?g=' + g.id + '\'', pend || '')
+    + tile('📋', '目标信息', GOAL_STATUS[g.status], GOAL_KIND[g.kind] + ' · 优先级' + PRI[g.priority||2], go('info'))
+    + '</div>';
   return h;
 }
 function gOverview(g){
   const p = goalProgress(g.id), par = parentsOf(g.id), ch = childrenOf(g.id);
-  let h = countdownCard(g) + '<div class="card"><div class="row"><span class="tag">' + GOAL_KIND[g.kind] + '</span><span class="tag ' + (g.status === 'paused' ? 'warn' : '') + '">' + GOAL_STATUS[g.status] + '</span><span class="tag gray">优先级 ' + PRI[g.priority||2] + '</span></div>'
-    + '<div class="row" style="margin:10px 0 4px"><div class="grow">' + bar(p) + '</div><b style="color:var(--forest);font-size:18px">' + p + '%</b></div><div class="small muted">进度由阶段成果计算，不等于任务完成率。当前阶段：' + esc(currentStage(g.id)) + '</div></div>';
+  let h = '<div class="card"><div class="row"><span class="tag">' + GOAL_KIND[g.kind] + '</span><span class="tag ' + (g.status === 'paused' ? 'warn' : '') + '">' + GOAL_STATUS[g.status] + '</span><span class="tag gray">优先级 ' + PRI[g.priority||2] + '</span></div>'
+    + '<div class="row" style="margin:10px 0 4px"><div class="grow">' + bar(p) + '</div><b style="color:var(--forest);font-size:18px">' + p + '%</b></div><div class="small muted">' + progressNote(g.id) + '</div></div>';
   const F = [['result','最终想达到的结果'],['baseline','当前基础'],['weeklyHours','每周可投入时间（小时）'],['why','为什么想完成'],['obstacles','可能遇到的困难'],['doneCriteria','怎样才算真正完成']];
   h += '<div class="card"><div class="row"><h4 class="grow">目标信息</h4><button class="btn sm" onclick="goalEdit(\'' + g.id + '\')">完善 / 修改</button></div><dl class="kv">' + F.map(([k,l]) => '<dt>' + l + '</dt><dd>' + (g[k] ? esc(g[k]) : '<span class="muted">未填写</span>') + '</dd>').join('') + '</dl></div>';
   if (g.kind === 'sub' || par.length) h += '<div class="card"><h4>服务的主要目标</h4>' + (par.length ? par.map(x => '<div class="item"><div class="grow t" onclick="location.hash=\'#/goal/' + x.id + '\'" style="cursor:pointer">' + esc(x.name) + '</div><button class="mini" onclick="goalUnlink(\'' + x.id + '\',\'' + g.id + '\')">解除关联</button></div>').join('') : '<div class="empty">还没有关联。</div>') + (g.kind === 'sub' ? '<div class="btns"><button class="btn sm" onclick="goalLink(\'' + g.id + '\')">＋ 关联主要目标</button></div>' : '') + '</div>';
@@ -165,18 +188,41 @@ function learnPending(gid){
   const ts = S.tasks.filter(t => t.goalId === gid && t.learnState); if (!ts.length) return '';
   return '<div class="card"><h4>学习整理状态</h4>' + ts.map(t => '<div class="item"><div class="grow"><div class="t" onclick="openTask(\'' + t.id + '\')" style="cursor:pointer">' + esc(t.title) + '</div><div class="m">' + LEARN_STATE[t.learnState] + '</div></div></div>').join('') + '</div>';
 }
-function gLog(g){
-  const evs = S.events.filter(e => e.goalId === g.id).sort((a,b) => b.at.localeCompare(a.at)).slice(0, 80);
-  const ns = S.notes.filter(n => n.goalId === g.id);
-  return '<div class="card"><h4>执行记录</h4>' + (evs.length ? '<div class="timeline">' + evs.map(e => '<div class="ev">' + esc(e.text) + ' <span class="muted small">' + fmtT(e.at) + '</span></div>').join('') + '</div>' : '<div class="empty">还没有记录。</div>') + '</div>'
-    + (ns.length ? '<div class="card"><h4>关联的快速记录</h4>' + ns.map(n => '<div class="item"><div class="grow"><div class="m">' + NOTE_T[n.type] + ' · ' + fmtT(n.at) + '</div><div class="t" style="white-space:pre-wrap;font-size:13.5px">' + esc(n.text) + '</div></div></div>').join('') + '</div>' : '');
-}
 function gGrowth(g){
-  const pg = S.progress.filter(p => p.goalId === g.id).sort((a,b) => b.at.localeCompare(a.at));
-  const ts = S.tasks.filter(t => t.goalId === g.id && t.status !== 'superseded');
-  const done = ts.filter(t => t.status === 'done').length, can = ts.filter(t => t.status === 'cancelled').length;
-  return '<div class="stats"><div class="stat"><small>目标进度</small><b>' + goalProgress(g.id) + '%</b></div><div class="stat"><small>完成任务</small><b>' + done + '</b><span>共 ' + ts.length + ' 项</span></div><div class="stat"><small>取消任务</small><b>' + can + '</b></div></div>'
-    + '<div class="card"><h4>进度变化历史</h4>' + (pg.length ? pg.map(p => '<div class="item"><div class="grow"><div class="t">' + p.from + '% → ' + p.to + '%</div><div class="m">' + esc(p.reason) + ' · ' + fmtT(p.at) + (p.planVersion ? ' · 计划 ' + p.planVersion : '') + ' · ' + esc(p.source) + '</div></div></div>').join('') : '<div class="empty">进度还没有变化。</div>') + '</div>' + goalGrowthExtra(g);
+  const ms = goalMilestones(g);
+  let h = '<div class="card"><h4>成就时间线</h4>' + (ms.length ? '<div class="timeline">' + ms.map(m => '<div class="ev' + (m.note ? ' note' : '') + '"><div>' + m.icon + ' ' + (m.note ? '<span class="tag gray">我的记录</span>' : '') + esc(m.text) + '</div><div class="muted small">' + fmtLong(m.at.slice(0, 10)) + '</div></div>').join('') + '</div>' : '<div class="empty">还没有成就。学完一个科目、阶段成果达标、记录测试成绩、连续学习 7 天，都会自动出现在这里。</div>') + '</div>';
+  return h + goalGrowthExtra(g);
+}
+// 成就：全部从现有数据实时计算，不额外记录操作
+function goalMilestones(g){
+  const out = [], add = (at, icon, text, note) => { if (at) out.push({at, icon, text, note}); };
+  const live = S.tasks.filter(t => t.goalId === g.id && t.status !== 'superseded' && t.status !== 'cancelled');
+  const done = live.filter(t => t.status === 'done' && t.doneAt).sort((a,b) => a.doneAt.localeCompare(b.doneAt));
+  // 阶段成果达标
+  outcomesOf(g.id).filter(o => o.status === 'passed').forEach(o => add(o.passedAt, '🏁', '阶段成果「' + o.name + '」验收通过'));
+  // 学完一个科目（任务标题「科目 · 内容」）
+  const subj = {}; live.forEach(t => { const k = (t.title || '').split(' · ')[0].trim(); if (k && k !== t.title) (subj[k] = subj[k] || []).push(t); });
+  Object.entries(subj).forEach(([k, ts]) => { if (ts.length < 2 || ts.some(t => t.status !== 'done')) return; const end = ts.map(t => t.doneAt || '').sort().pop(); const st = ts.map(t => t.date).sort()[0]; add(end, '📘', k + ' 学完了（共 ' + ts.length + ' 项，' + (daysBetween(st, end.slice(0, 10)) + 1) + ' 天）'); });
+  // 测试成绩
+  const sc = S.scores.filter(x => x.goalId === g.id).sort((a,b) => a.date.localeCompare(b.date));
+  sc.forEach((x, i) => { const pc = Math.round(x.score / x.total * 100); const prev = sc.slice(0, i).reverse().find(y => y.name.split(/\d/)[0] === x.name.split(/\d/)[0]) || sc[i-1]; const d = prev ? pc - Math.round(prev.score / prev.total * 100) : 0; add(x.date + 'T12:00:00', '📝', x.name + ' 拿到 ' + x.score + '/' + x.total + '（' + pc + '%）' + (prev && d > 0 ? '，比上次 +' + d : '')); });
+  // 连续学习
+  const days = [...new Set(done.map(t => t.doneAt.slice(0, 10)))].sort(); let run = 0, prevD = '';
+  const hit = new Set();
+  days.forEach(d => { run = prevD && daysBetween(prevD, d) === 1 ? run + 1 : 1; prevD = d; [7, 30, 100].forEach(n => { if (run === n && !hit.has(n + d)){ hit.add(n + d); add(d + 'T23:00:00', '🔥', '连续学习 ' + n + ' 天'); } }); });
+  // 掌握卡片
+  const cids = new Set(S.cards.filter(c => (c.goalIds||[]).includes(g.id) && c.mastery === 'mastered').map(c => c.id));
+  const mAt = {}; S.events.filter(e => e.type === 'kb' && e.cardId && cids.has(e.cardId) && /→ 已掌握/.test(e.text)).forEach(e => { mAt[e.cardId] = e.at; });
+  const mList = [...cids].map(id => mAt[id] || (byId('cards', id) || {}).updatedAt || '').filter(Boolean).sort();
+  [50, 100, 200, 500].forEach(n => { if (mList.length >= n) add(mList[n-1], '🧠', '已掌握 ' + n + ' 张知识卡片'); });
+  // 进度跨过 25/50/75/100%
+  const TH = [25, 50, 75, 100];
+  if (outcomesOf(g.id).length){ const seen = new Set(); S.progress.filter(p => p.goalId === g.id).sort((a,b) => a.at.localeCompare(b.at)).forEach(p => TH.forEach(n => { if (p.from < n && p.to >= n && !seen.has(n)){ seen.add(n); add(p.at, '📈', '目标进度达到 ' + n + '%'); } })); }
+  else if (live.length){ TH.forEach(n => { const need = Math.ceil(live.length * n / 100); if (done.length >= need && need > 0) add(done[need-1].doneAt, '📈', '目标进度达到 ' + n + '%（按任务计算）'); }); }
+  // 我的记录
+  S.notes.filter(n => n.goalId === g.id).forEach(n => add(n.at, '✏️', n.text, true));
+  if (g.status === 'done' && g.doneAt) add(g.doneAt, '🎉', '目标完成');
+  return out.sort((a,b) => b.at.localeCompare(a.at));
 }
 
 function daysBetween(a, b){ return Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 864e5); }
@@ -187,11 +233,13 @@ function countdownCard(g){
   const n = d ? daysBetween(today(), d) : null;
   const total = s && d ? Math.max(1, daysBetween(s, d)) : 0, gone = s ? daysBetween(s, today()) : 0;
   const tp = total ? Math.max(0, Math.min(100, Math.round(gone / total * 100))) : 0;
+  const gp = goalProgress(g.id), behind = total && tp - gp >= 10;
   let big = n == null ? '—' : n > 0 ? n + '<small>天</small>' : n === 0 ? '今天' : (-n) + '<small>天</small>';
   let sub = n == null ? '未设截止日期' : n > 0 ? '距离截止日期' : n === 0 ? '截止日' : '已超过截止日期';
-  return '<div class="card cd"><div class="row" style="align-items:flex-start"><div class="grow"><div class="cd-l">GOAL PERIOD</div><h4 style="margin:2px 0 4px;font-size:18px">' + esc(g.name) + '</h4><div class="small muted">' + (s ? fmtLong(s) : '未设起始') + ' — ' + (d ? fmtLong(d) : '未设截止') + '</div></div><div style="text-align:right"><div class="cd-n' + (n != null && n < 0 ? ' late' : '') + '">' + big + '</div><div class="small muted">' + sub + '</div></div></div>'
-    + '<div class="two" style="margin-top:12px"><button class="datebtn" onclick="goalDates(\'' + g.id + '\',\'startDate\')"><small>起始日期</small>' + (s ? s.replace(/-/g,'/') : '点击选择') + '</button><button class="datebtn" onclick="goalDates(\'' + g.id + '\',\'deadline\')"><small>截止日期</small>' + (d ? d.replace(/-/g,'/') : '点击选择') + '</button></div>'
-    + (total ? '<div class="row small muted" style="margin-top:10px"><span class="grow">时间已过 ' + tp + '%</span><span>目标进度 ' + goalProgress(g.id) + '%</span></div>' + bar(tp) : '') + '</div>';
+  const dl = (f, v, ph) => '<span class="dlink" onclick="goalDates(\'' + g.id + '\',\'' + f + '\')">' + (v ? fmtLong(v) : ph) + '</span>';
+  const row = (label, p, cls) => '<div class="row small" style="margin-top:8px"><span class="grow muted">' + label + '</span><b' + (cls ? ' style="color:var(--warn)"' : '') + '>' + p + '%</b></div><div class="bar' + (cls ? ' warnbar' : '') + '"><i style="width:' + p + '%"></i></div>';
+  return '<div class="card cd"><div class="row" style="align-items:flex-end"><div class="grow"><div class="cd-l">GOAL PERIOD</div><div class="small" style="margin-top:6px">' + dl('startDate', s, '设起始日期') + ' — ' + dl('deadline', d, '设截止日期') + '</div><div class="small muted" style="margin-top:2px">点日期可修改</div></div><div style="text-align:right"><div class="cd-n' + (n != null && n < 0 ? ' late' : '') + '">' + big + '</div><div class="small muted">' + sub + '</div></div></div>'
+    + (total ? row('时间已过', tp) + row('目标进度' + (goalProgressMode(g.id) === 'task' ? '（按任务计算）' : ''), gp, behind) + (behind ? '<div class="small" style="color:var(--warn);margin-top:6px">进度比时间慢了 ' + (tp - gp) + '%，可以看看计划要不要调整。</div>' : '') : '<div class="row small" style="margin-top:8px"><span class="grow muted">目标进度</span><b>' + gp + '%</b></div>' + bar(gp)) + '</div>';
 }
 function fmtLong(k){ const d = new Date(k + 'T00:00:00'); return d.getFullYear() + '年' + (d.getMonth()+1) + '月' + d.getDate() + '日'; }
 // 点击日期直接弹出系统日历
@@ -218,4 +266,21 @@ function goalGrowthExtra(g){
   let h = chartCard('近 8 周计划完成率', '只统计这个目标的正式任务', chart(wk.map(x => x.label), wk.map(x => x.v), {max: 100, ref: refPlan(), unit: '%'}));
   h += '<div class="card"><b style="font-size:14.5px">知识与测试</b><div class="small" style="margin-top:4px">关联卡片 ' + cids.size + ' 张 · 复习 ' + rv.length + ' 题' + (rv.length ? '，正确率 ' + Math.round(ok / rv.length * 100) + '%' : '') + '</div>' + (sc.length ? sc.slice(0, 5).map(s => '<div class="small">' + fmtD(s.date) + ' · ' + esc(s.name) + ' · ' + s.score + '/' + s.total + '（' + Math.round(s.score / s.total * 100) + '%）</div>').join('') : '<div class="small muted">还没有关联这个目标的测试成绩。</div>') + '</div>';
   return h + '<button class="btn block" onclick="location.hash=\'#/growth\'">📈 查看完整成长档案（复盘、周月总结、年度报告）</button>';
+}
+
+async function goalDelete(id){
+  const g = byId('goals', id); if (!g) return;
+  if (!await confirmBox('删除目标「' + g.name + '」？', '会一起删除它的阶段成果、计划、任务和 AI 协作记录。知识卡片、快速记录和测试成绩会保留，只是不再关联这个目标。删除后无法恢复。', '删除', true)) return;
+  await act(async () => {
+    const del = [['goals', id]];
+    S.links.filter(l => l.parentId === id || l.childId === id).forEach(l => del.push(['links', l.id]));
+    ['outcomes','acceptances','progress','plans','tasks','collabs','events'].forEach(st => (S[st]||[]).filter(x => x.goalId === id).forEach(x => del.push([st, x.id])));
+    await dbDeleteMany(del);
+    del.forEach(([st, xid]) => { S[st] = S[st].filter(x => x.id !== xid); });
+    const up = [];
+    S.cards.filter(c => (c.goalIds||[]).includes(id)).forEach(c => up.push(['cards', Object.assign({}, c, {goalIds: c.goalIds.filter(x => x !== id)})]));
+    S.notes.filter(n => n.goalId === id).forEach(n => up.push(['notes', Object.assign({}, n, {goalId: ''})]));
+    S.scores.filter(x => x.goalId === id).forEach(x => up.push(['scores', Object.assign({}, x, {goalId: ''})]));
+    if (up.length) await commit(up);
+  }, '目标已删除');
 }

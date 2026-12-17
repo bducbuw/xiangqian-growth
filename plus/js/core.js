@@ -34,8 +34,11 @@ function parentsOf(id){ return S.links.filter(l => l.childId === id).map(l => by
 function childrenOf(id){ return S.links.filter(l => l.parentId === id).map(l => byId('goals', l.childId)).filter(Boolean); }
 function outcomesOf(gid){ return S.outcomes.filter(o => o.goalId === gid).sort((a,b) => (a.order||0) - (b.order||0)); }
 function outcomeScore(o){ if (o.status === 'passed') return 1; if (o.mode === 'percent') return Math.max(0, Math.min(100, +o.percent||0)) / 100; return 0; }
+function goalProgressMode(gid){ return outcomesOf(gid).length ? 'outcome' : 'task'; }
+function progressNote(gid){ return goalProgressMode(gid) === 'task' ? '还没有设置阶段成果，暂时按任务完成率计算；设置后改为按阶段成果计算。' : '进度由阶段成果计算，不等于任务完成率。当前阶段：' + esc(currentStage(gid)); }
 function goalProgress(gid){
-  const os = outcomesOf(gid); if (!os.length) return 0;
+  const os = outcomesOf(gid);
+  if (!os.length){ const ts = S.tasks.filter(t => t.goalId === gid && t.status !== 'superseded' && t.status !== 'cancelled'); return ts.length ? Math.round(ts.filter(t => t.status === 'done').length / ts.length * 100) : 0; }
   return Math.round(os.reduce((s,o) => s + (+o.weight||0) * outcomeScore(o), 0));
 }
 function weightSum(gid){ return outcomesOf(gid).reduce((s,o) => s + (+o.weight||0), 0); }
