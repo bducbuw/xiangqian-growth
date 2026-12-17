@@ -153,7 +153,12 @@ function checkResult(o){
   const rec = byId('collabs', o.collab_id);
   if (!o.collab_id) severe.push('缺少 collab_id，无法确认来自哪个资料包。');
   else if (!rec) severe.push('找不到对应的资料包（collab_id: ' + o.collab_id + '），可能来自别的设备或已恢复过数据。');
-  else if (rec.state !== 'waiting') severe.push('这个资料包的结果已经导入过（' + COLLAB_STATE[rec.state] + '），不能重复导入。');
+  else if (rec.state !== 'waiting'){
+    const oldPlan = rec.planId ? byId('plans', rec.planId) : null;
+    const canRe = ['review','stashed','rejected'].includes(rec.state) || (rec.type === 'plan' && (!oldPlan || oldPlan.state === 'draft'));
+    if (!canRe) severe.push('这个资料包的结果已经导入过（' + COLLAB_STATE[rec.state] + '）' + (rec.type === 'plan' ? '，生成的计划已经正式生效' : '') + '，不能重复导入。请重新导出一个资料包。');
+    else warn.push('这个资料包之前导入过（' + COLLAB_STATE[rec.state] + '），这次会用新结果替换旧结果' + (oldPlan ? '；采纳后，之前生成的草案会被删除' : '') + '。');
+  }
   if (!COLLAB_TYPES[o.type]) severe.push('type 字段不正确。');
   else if (rec && rec.type !== o.type) severe.push('结果类型和资料包不一致。');
   if (rec && rec.type !== 'growth' && o.goal_id !== rec.goalId) severe.push('goal_id 和资料包里的目标不一致，AI 不能修改目标标识。');
@@ -216,6 +221,8 @@ function aiOpen(id){
       if (c.type === 'plan'){
         const tasks = o.tasks.map(t => ({key: uid('k'), title: t.title, type: TASK_TYPE[t.type] ? t.type : 'learn', date: t.date, minutes: +t.minutes||0, priority: [1,2,3].includes(+t.priority) ? +t.priority : 2, content: t.content||'', action: t.action||'', standard: t.standard||'', outcomeId: byId('outcomes', t.outcome_id) ? t.outcome_id : '', _dep: t.depends_on}));
         tasks.forEach(t => { t.dependsOn = (Number.isInteger(t._dep) && tasks[t._dep] && tasks[t._dep] !== t) ? [tasks[t._dep].key] : []; delete t._dep; });
+        const oldDraft = c.planId ? byId('plans', c.planId) : null;
+        if (oldDraft && oldDraft.state === 'draft'){ await dbDelete('plans', oldDraft.id); S.plans = S.plans.filter(x => x.id !== oldDraft.id); }
         const p = {id: uid('pl'), goalId: c.goalId, name: o.plan_name || 'AI 计划草案', state:'draft', tasks, sourceNote:'外部 AI 导入（' + c.id.slice(-6) + '）', collabId: c.id, createdAt: nowISO()};
         await act(() => commit([['plans', p], ['collabs', log(k === 'mod' ? 'modified' : 'applied', k === 'mod' ? '修改后采纳：生成草案，进入编辑' : '采纳：生成计划草案', {planId: p.id})], ev('ai', '采纳 AI 计划，生成草案「' + p.name + '」', {goalId: c.goalId})]), '已生成计划草案，检查后再正式生效');
         location.hash = '#/plan/' + p.id;
