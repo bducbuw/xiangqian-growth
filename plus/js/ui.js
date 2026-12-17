@@ -1,4 +1,4 @@
-// Growth 2.0 Plus · 通用界面组件
+// Growth 3.0 · 通用界面组件
 const $ = (sel, el) => (el||document).querySelector(sel);
 const $$ = (sel, el) => [...(el||document).querySelectorAll(sel)];
 function toast(msg, err){ $$('.toast').forEach(x => x.remove()); const t = document.createElement('div'); t.className = 'toast' + (err ? ' err' : ''); t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), err ? 3600 : 2200); }

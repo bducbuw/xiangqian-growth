@@ -1,4 +1,4 @@
-// Growth 2.0 Plus · 任务执行
+// Growth 3.0 · 任务执行
 const LEARN_STATE = {learned_pending:'学习已完成，知识待整理', saved_pending:'已保存待整理（学习未完成）', json_saved:'整理资料已保存，待入库', imported:'已整理入知识库'};
 function openTask(id){
   const t = byId('tasks', id); if (!t) return toast('找不到这项任务', true);

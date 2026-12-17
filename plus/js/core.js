@@ -1,4 +1,4 @@
-// Growth 2.0 Plus · 业务规则
+// Growth 3.0 · 业务规则
 const S = {}; // 内存中的数据副本
 const uid = p => (p||'id') + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2,7);
 const nowISO = () => new Date().toISOString();
@@ -190,7 +190,7 @@ function buildExport(data){ return {app:'growth-plus', schema:1, version:'2.0-ph
 function validateBackup(obj){
   const errs = [];
   if (!obj || typeof obj !== 'object') return ['文件不是有效的 JSON 对象。'];
-  if (obj.app !== 'growth-plus') errs.push('这不是 Growth 2.0 Plus 的备份文件。');
+  if (obj.app !== 'growth-plus') errs.push('这不是 Growth 3.0 的备份文件。');
   if (!obj.data || typeof obj.data !== 'object') errs.push('备份里没有数据部分。');
   else BACKUP_STORES.forEach(s => { if (obj.data[s] && !Array.isArray(obj.data[s])) errs.push(s + ' 数据格式不对。'); else (obj.data[s]||[]).forEach(o => { if (!o || !o.id) errs.push(s + ' 中有缺少 id 的记录。'); }); });
   return [...new Set(errs)];

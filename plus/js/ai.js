@@ -1,4 +1,4 @@
-// Growth 2.0 Plus · AI 协作中心（外部 AI 手动协作，不接 API）
+// Growth 3.0 · AI 协作中心（外部 AI 手动协作，不接 API）
 const COLLAB_TYPES = {
   plan: {name:'生成计划草案', desc:'让 AI 根据目标和阶段成果安排每天的任务，导入后成为草案，检查后才生效。'},
   knowledge: {name:'整理学习资料', desc:'让 AI 把学习内容整理成知识卡片和挖空题。'},

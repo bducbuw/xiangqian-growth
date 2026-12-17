@@ -1,4 +1,4 @@
-// Growth 2.0 Plus · 计划中心
+// Growth 3.0 · 计划中心
 function viewPlans(q){
   const gid = q.g || LS.get('calGoal', '');
   const mode = LS.get('calMode', 'month');

@@ -1,4 +1,4 @@
-// Growth 2.0 Plus · 目标中心
+// Growth 3.0 · 目标中心
 function viewGoals(){
   const live = S.goals.filter(g => g.status === 'active' || g.status === 'paused');
   const hist = S.goals.filter(g => g.status === 'done' || g.status === 'dropped');

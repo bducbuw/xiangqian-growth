@@ -1,4 +1,4 @@
-// Growth 2.0 Plus · 首页（简洁行动型）
+// Growth 3.0 · 首页（简洁行动型）
 const QUOTES = ['一点一点来，今天也在向前。','先完成，再完美。','把今天最重要的一件事做好就很棒。','慢慢走，也是在前进。','你做过的每一步都会留下痕迹。','专注当下这一项就够了。','今天的积累，是明天的底气。'];
 function greeting(){ const h = new Date().getHours(); return h < 5 ? '夜深了' : h < 11 ? '早上好' : h < 13 ? '中午好' : h < 18 ? '下午好' : '晚上好'; }
 function weekdayCN(){ return '星期' + '日一二三四五六'[new Date().getDay()]; }
@@ -41,7 +41,9 @@ function viewHome(){
   // 临时任务
   const temps = S.temps.filter(t => t.date === today() || (!t.done && t.date < today()));
   let tb = temps.length ? temps.map(t => '<div class="item ' + (t.done ? 'done' : '') + '"><button class="check ' + (t.done ? 'on' : '') + '" onclick="tempToggle(\'' + t.id + '\')">' + (t.done ? '✓' : '') + '</button><div class="grow"><div class="t">' + esc(t.title) + '</div>' + (t.date < today() ? '<div class="m">来自 ' + fmtD(t.date) + '</div>' : '') + '</div><button class="mini" onclick="tempDel(\'' + t.id + '\')">✕</button></div>').join('') : '<div class="empty">计划之外的事，可以记在这里。</div>';
-  tb += '<div class="row" style="margin-top:8px"><input class="i grow" id="tempIn" placeholder="添加临时任务" onkeydown="if(event.key===\'Enter\')tempAdd()"><button class="btn sm primary" onclick="tempAdd()">添加</button></div><div class="small muted" style="margin-top:6px">临时任务单独统计，不计入正式任务完成率。</div>';
+  const later = S.temps.filter(t => !t.done && t.date > today()).sort((x, y) => x.date < y.date ? -1 : 1);
+  if (later.length) tb += '<details style="margin-top:8px"><summary class="small muted">之后的待办 ' + later.length + ' 项</summary>' + later.map(t => '<div class="item"><div class="grow"><div class="t">' + esc(t.title) + '</div><div class="m">' + fmtD(t.date) + ' · ' + tempLeft(t.date) + '</div></div><button class="mini" onclick="tempDel(\'' + t.id + '\')">✕</button></div>').join('') + '</details>';
+  tb += '<input class="i" id="tempIn" placeholder="添加临时任务" style="margin-top:8px" onkeydown="if(event.key===\'Enter\')tempAdd()"><div class="row" style="margin-top:8px;gap:8px"><span class="small muted">日期</span><input class="i grow" type="date" id="tempDate" value="' + today() + '" min="' + today() + '"><button class="btn sm primary" onclick="tempAdd()">添加</button></div><div class="small muted" style="margin-top:6px">默认今天；选以后的日期，到那天会出现在这里提醒你。临时任务单独统计，不计入正式任务完成率。</div>';
   h += section('temps', '临时任务', tb, {count: temps.length ? temps.filter(t => t.done).length + '/' + temps.length : ''});
 
   // 目标进度
@@ -105,7 +107,8 @@ function focusDel(i){ const fc = focusToday().slice(); fc.splice(i,1); act(() =>
 function focusMove(i, d){ const fc = focusToday().slice(); const j = i + d; if (j < 0 || j >= fc.length) return; [fc[i], fc[j]] = [fc[j], fc[i]]; act(() => saveFocus(fc)); }
 async function focusReset(){ await act(async () => { await dbDelete('focus', today()); S.focus = S.focus.filter(f => f.id !== today()); }, '已恢复系统推荐'); }
 // 临时任务
-function tempAdd(){ const el = $('#tempIn'); const v = el.value.trim(); if (!v) return; act(() => commit([['temps', {id: uid('tp'), title: v, date: today(), done: false, createdAt: nowISO()}]]), '已添加临时任务'); }
+function tempAdd(){ const el = $('#tempIn'); const v = el.value.trim(); if (!v) return; const dv = ($('#tempDate') || {}).value; const d = /^\d{4}-\d{2}-\d{2}$/.test(dv||'') && dv > today() ? dv : today(); act(() => commit([['temps', {id: uid('tp'), title: v, date: d, done: false, createdAt: nowISO()}]]), d === today() ? '已添加临时任务' : '已安排到 ' + fmtD(d)); }
+function tempLeft(d){ const n = Math.round((new Date(d + 'T00:00:00') - new Date(today() + 'T00:00:00')) / 864e5); return n === 1 ? '明天' : n === 2 ? '后天' : n + ' 天后'; }
 function tempToggle(id){ const t = byId('temps', id); act(() => commit([['temps', Object.assign({}, t, {done: !t.done, doneAt: t.done ? null : nowISO()})]])); }
 async function tempDel(id){ if (!await confirmBox('删除临时任务', '确定删除这条临时任务吗？', '删除', true)) return; act(async () => { await dbDelete('temps', id); S.temps = S.temps.filter(t => t.id !== id); }, '已删除'); }
 // 快速记录

@@ -1,4 +1,4 @@
-// Growth 2.0 Plus · 第二阶段：知识库与复习
+// Growth 3.0 · 第二阶段：知识库与复习
 const MASTERY = {new:'未学习', learning:'学习中', mastered:'已掌握', weak:'待巩固'};
 const MASTERY_TAG = {new:'gray', learning:'info', mastered:'', weak:'warn'};
 const DEFAULT_TAGS = ['重点','高频考点','易错','难点','需要理解','记忆困难'];

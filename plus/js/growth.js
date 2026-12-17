@@ -1,4 +1,4 @@
-// Growth 2.0 Plus · 第三阶段：成长档案（读取其他模块已有数据，不重复填写）
+// Growth 3.0 · 第三阶段：成长档案（读取其他模块已有数据，不重复填写）
 const REF = {plan: 80, acc: 60}; // 个人初始参考标准，不是考试官方标准
 const refPlan = () => +LS.get('refPlan', REF.plan) || REF.plan;
 const refAcc = () => +LS.get('refAcc', REF.acc) || REF.acc;
