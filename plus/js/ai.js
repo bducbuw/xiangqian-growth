@@ -205,10 +205,18 @@ function aiOpen(id){
   if (c.state === 'applied' || c.state === 'modified'){ if (c.planId && byId('plans', c.planId)) h += '<div class="btns"><button class="btn grow" data-a="plan">查看生成的计划</button></div>'; }
   if (c.raw) h += '<details style="margin-top:10px"><summary class="small muted">原始结果</summary><pre class="small" style="white-space:pre-wrap;word-break:break-all;background:#fff;padding:8px;border-radius:10px;max-height:240px;overflow:auto">' + esc(c.raw) + '</pre></details>';
   if (c.reviewLog) h += '<div class="small muted" style="margin-top:8px">' + c.reviewLog.map(l => esc(fmtT(l.at) + ' ' + l.text)).join('<br>') + '</div>';
+  h += '<div class="btns" style="margin-top:14px"><button class="btn grow danger" data-a="del">删除这条记录</button></div>';
   const box = sheet(h);
   const log = (state, text, extra) => Object.assign({}, c, {state, reviewLog: (c.reviewLog||[]).concat([{at: nowISO(), text}])}, extra||{});
   box.addEventListener('click', async e => {
     const a = e.target.closest('[data-a]'); if (!a) return; const k = a.dataset.a;
+    if (k === 'del'){
+      const tip = c.state === 'waiting' ? '这个资料包还在等结果，删除后，AI 返回的 JSON 就导不进来了，需要重新导出。' : '只删除这条协作记录，已经生成的计划、知识卡片和总结都不受影响。';
+      if (!await confirmBox('删除这条协作记录？', tip + '删除后无法恢复。', '删除', true)) return;
+      closeSheet();
+      act(async () => { await dbDelete('collabs', c.id); S.collabs = S.collabs.filter(x => x.id !== c.id); await commit([ev('ai', '删除协作记录：' + COLLAB_TYPES[c.type].name, {goalId: c.goalId})]); }, '已删除');
+      return;
+    }
     if (k === 'imp'){ closeSheet(); setTimeout(aiImport, 60); }
     if (k === 're' && c.type === 'growth'){ closeSheet(); setTimeout(() => growthAI(c.reportId), 60); return; }
     if (k === 're'){ closeSheet(); setTimeout(() => aiExport({type: c.type, goalId: c.goalId, taskId: c.taskId}), 60); }
