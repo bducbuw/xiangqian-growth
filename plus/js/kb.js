@@ -486,7 +486,17 @@ function learnToKB(taskId){
 }
 
 /* ---------- 目标页：知识与资料 ---------- */
-function gKnowV2(g){ KBF.goal = g.id; return kbHub().replace(/^<div class="topbar">.*?<\/div>/, ''); }
+function gKnowV2(g){
+  const cs = S.cards.filter(c => !c.archived && (c.goalIds||[]).includes(g.id));
+  const st = {}; cs.forEach(c => st[c.mastery||'new'] = (st[c.mastery||'new']||0) + 1);
+  let h = '<div class="card"><div class="row"><h4 class="grow">知识与资料</h4><button class="btn sm" onclick="location.hash=\'#/kb?g=' + g.id + '\'">在知识库查看</button></div><div class="small muted">' + cs.length + ' 张卡片 · 已掌握 ' + (st.mastered||0) + ' · 待巩固 ' + (st.weak||0) + '</div></div>';
+  h += cs.length ? cs.slice(0, 20).map(cardRow).join('') + (cs.length > 20 ? '<div class="small muted">还有 ' + (cs.length - 20) + ' 张，去知识库查看。</div>' : '') : '<div class="card"><div class="empty">还没有和这个目标关联的知识卡片。</div></div>';
+  h += '<div class="btns"><button class="btn primary grow" onclick="cardEdit(null, {goalIds:[\'' + g.id + '\']})">＋ 新建卡片</button><button class="btn grow" onclick="kbImport(\'\', {goalId:\'' + g.id + '\', after: () => render()})">📥 导入 JSON</button></div>';
+  const ts = S.tasks.filter(t => t.goalId === g.id && t.learnState && t.learnState !== 'imported');
+  if (ts.length) h += '<div class="card"><h4>学习整理状态</h4>' + ts.map(t => '<div class="item"><div class="grow"><div class="t">' + esc(t.title) + '</div><div class="m">' + LEARN_STATE[t.learnState] + '</div></div><button class="btn sm" onclick="learnToKB(\'' + t.id + '\')">' + (t.learnJson ? '入库' : '去整理') + '</button></div>').join('') + '</div>';
+  return h;
+}
+
 const KB_FMT = '{\n  "cards": [\n    {\n      "title": "知识点名称",\n      "core": "核心内容（一两句话说清楚）",\n      "key_points": "重点",\n      "difficulties": "难点",\n      "examples": "例子",\n      "pitfalls": "易错点",\n      "tags": ["重点"],\n      "related": ["相关知识点名称"],\n      "cloze": [\n        {"question": "把关键词换成 ____ 的句子", "answers": ["正确答案", "其他可接受的写法"], "explanation": "解析"}\n      ]\n    }\n  ]\n}';
 const KB_RULES = '输出要求（非常重要）：\n1. 只输出一个合法的 JSON 对象，结构严格按照下面的格式。\n2. 不要使用 Markdown，不要用 ``` 包裹，不要加标题、解释或任何 JSON 以外的文字。\n3. 每张卡片只讲一个知识点；title 和 core 必须填写，其他字段没有内容就填空字符串或空数组。\n4. 每张卡片配 1 到 3 道挖空题，挖空处用 ____（四个下划线）表示，每个 ____ 只挖一个关键词；answers 列出所有可接受的写法（同义词、简称、中英文）。\n5. tags 从「重点、高频考点、易错、难点、需要理解、记忆困难」里选，也可以自定义。\n6. related 写本次其他卡片的名称，方便自动关联。\n7. 内容必须准确，不确定的地方不要编造，宁可少写。\n8. 内容很多时可以直接生成 .json 文件供下载。\n\n格式：\n' + KB_FMT;
 const KB_PROMPTS = [

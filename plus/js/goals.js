@@ -63,7 +63,7 @@ function goalHub(g){
   h += '<div class="gtiles">'
     + tile('🏁', '阶段成果', os.length ? passed + ' / ' + os.length : '—', os.length ? '已达标' : '还没设置', go('outcomes'))
     + tile('📅', '目标计划', planNum, planSub, go('plan'))
-    + tile('📚', '知识与资料', cs.length + ' 张', '已掌握 ' + ms, 'location.hash=\'#/kb?g=' + g.id + '\'')
+    + tile('📚', '知识与资料', cs.length + ' 张', '已掌握 ' + ms, go('know'))
     + tile('🌱', '成长档案', wp, '本周完成率', go('growth'))
     + tile('🤖', 'AI 协作', cl.length + ' 条', pend ? pend + ' 条待处理' : '协作记录', 'location.hash=\'#/ai?g=' + g.id + '\'', pend || '')
     + tile('📋', '目标信息', GOAL_STATUS[g.status], GOAL_KIND[g.kind] + ' · 优先级' + PRI[g.priority||2], go('info'))
