@@ -75,7 +75,7 @@ function instructionText(type, extra){
     analysis: ['本次任务：分析目标「' + extra.goalName + '」最近的执行情况。',
       '要求：指出进度、逾期、取消背后的原因，每条发现写明依据；给出具体可执行的调整建议。你的建议只供用户参考，不会自动修改计划。' + (extra.note ? '\n用户补充要求：' + extra.note : '')]
   }[type];
-  return common.concat(task).join('\n');
+  return common.concat(task, extra.ctx ? ['用户背景（请结合这些情况安排）：' + extra.ctx] : []).join('\n');
 }
 function viewAI(q){
   const list = S.collabs.slice().sort((a,b) => b.createdAt.localeCompare(a.createdAt)).filter(c => !q.g || c.goalId === q.g);
@@ -97,8 +97,8 @@ function aiExport(pre){
   const def = {plan:['goal','outcomes','plan'], knowledge:['goal'], analysis:['goal','outcomes','plan','exec','overdue']};
   const box = sheet('<h3>导出资料</h3><label class="f">协作类型</label><select class="i" name="type">' + Object.entries(COLLAB_TYPES).filter(([k]) => k !== 'growth').map(([k,v]) => '<option value="' + k + '"' + (k === type0 ? ' selected' : '') + '>' + v.name + '</option>').join('') + '</select><div class="small muted" id="tdesc"></div>'
     + '<label class="f">目标</label><select class="i" name="goalId">' + goalOptions(pre.goalId || (t && t.goalId) || gs[0].id, g => g.status === 'active' || g.status === 'paused') + '</select>'
-    + '<div id="tfields"></div><label class="f">提供给 AI 的资料（敏感信息默认不导出）</label><div id="scopes"></div>'
-    + '<label class="f">补充要求（选填）</label><textarea class="i" name="note" style="min-height:56px"></textarea>'
+    + '<div id="ginfo"></div><div id="tfields"></div><label class="f">提供给 AI 的资料（敏感信息默认不导出）</label><div id="scopes"></div>'
+    + '<label class="f">这次的补充要求（选填）</label><textarea class="i" name="note" style="min-height:56px" placeholder="只写这一次特别的要求"></textarea>'
     + '<div class="btns"><button class="btn primary grow" data-dl>下载 JSON 资料包</button><button class="btn grow" data-cp>复制全部文本</button></div><div class="small muted" style="margin-top:6px">简单任务：复制后直接粘贴到 AI 对话框。复杂任务：下载文件后上传给 AI。</div>');
   const tsel = $('[name=type]', box);
   const draw = () => {
@@ -108,7 +108,17 @@ function aiExport(pre){
     $('#tfields', box).innerHTML = ty === 'plan' ? '<div class="two"><div><label class="f">安排开始</label><input class="i" type="date" name="from" value="' + (pre.from || today()) + '"></div><div><label class="f">安排结束</label><input class="i" type="date" name="to" value="' + (pre.to || addDays(today(), 13)) + '"></div></div>'
       : ty === 'knowledge' ? '<label class="f">学习内容</label><textarea class="i" name="content" placeholder="可以粘贴教材段落、笔记，或写明章节">' + esc(pre.content || (t ? [t.title, t.content].filter(Boolean).join('：') : '')) + '</textarea>' : '';
   };
-  tsel.onchange = draw; $('[name=goalId]', box).onchange = draw; draw();
+  const drawInfo = () => {
+    const g = byId('goals', $('[name=goalId]', box).value) || {};
+    const empty = !['result','baseline','why','obstacles','doneCriteria'].some(k => g[k]);
+    $('#ginfo', box).innerHTML = (empty ? '<div class="alert warn" style="cursor:pointer" data-gi>目标信息还没填，填了 AI 给的结果会更贴合你 ›</div>' : '')
+      + '<label class="row small" style="gap:8px;padding:8px 0 2px"><input type="checkbox" name="useCtx"' + (g.aiContext ? ' checked' : '') + '> 带上「给 AI 的背景」</label>'
+      + '<textarea class="i" name="ctx" style="min-height:56px" placeholder="例如：容易拖延、在乎别人看法（可在「目标信息」里保存，以后自动填好）">' + esc(g.aiContext||'') + '</textarea><div class="small muted">这里改动只用于这一次导出；想长期修改，请到目标信息。</div>';
+    const gi = $('[data-gi]', box); if (gi) gi.onclick = () => { closeSheet(); location.hash = '#/goal/' + g.id + '/info'; setTimeout(() => goalEdit(g.id), 300); };
+    const ctx = $('[name=ctx]', box), use = $('[name=useCtx]', box);
+    ctx.oninput = () => { if (ctx.value.trim()) use.checked = true; };
+  };
+  tsel.onchange = draw; $('[name=goalId]', box).onchange = () => { draw(); drawInfo(); }; draw(); drawInfo();
   const build = () => {
     const v = formVals(box); const g = byId('goals', v.goalId);
     if (v.type === 'plan' && (!v.from || !v.to || v.to < v.from)) { toast('请选择正确的安排日期范围', true); return null; }
@@ -116,7 +126,7 @@ function aiExport(pre){
     const id = uid('collab');
     const pack = {
       app: 'growth-plus', pack_version: 1, collab_id: id, type: v.type, goal_id: g.id, task_id: t ? t.id : '', created_at: nowISO(),
-      instruction: instructionText(v.type, {goalName: g.name, from: v.from, to: v.to, content: v.content, note: v.note}),
+      instruction: instructionText(v.type, {goalName: g.name, from: v.from, to: v.to, content: v.content, note: v.note, ctx: v.useCtx && v.ctx ? v.ctx.trim() : ''}),
       output_format: SCHEMA[v.type],
       data: goalPackData(g, scope)
     };
