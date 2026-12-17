@@ -161,7 +161,6 @@ function gPlan(g){
   return h;
 }
 function gKnow(g){ return gKnowV2(g); }
-function gKnowOld(g){ return '<div class="card"><h4>知识与资料</h4><div class="small muted">知识库、知识卡片和资料索引将在第二阶段开放。到时这里会显示和这个目标有关的知识。</div></div>' + learnPending(g.id); }
 function learnPending(gid){
   const ts = S.tasks.filter(t => t.goalId === gid && t.learnState); if (!ts.length) return '';
   return '<div class="card"><h4>学习整理状态</h4>' + ts.map(t => '<div class="item"><div class="grow"><div class="t" onclick="openTask(\'' + t.id + '\')" style="cursor:pointer">' + esc(t.title) + '</div><div class="m">' + LEARN_STATE[t.learnState] + '</div></div></div>').join('') + '</div>';

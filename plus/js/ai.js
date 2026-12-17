@@ -224,7 +224,7 @@ function aiOpen(id){
         if (p.errs.length) return toast(p.errs[0], true);
         setTimeout(() => kbPreview(p, {collabId: c.id, goalId: c.goalId, taskId: c.taskId, raw: c.raw}), 60);
       } else {
-        const items = [['collabs', log('applied', c.type === 'knowledge' ? '采纳：保存 ' + o.cards.length + ' 张知识卡片（待第二阶段入库）' : '采纳为参考')], ev('ai', '采纳 AI ' + COLLAB_TYPES[c.type].name, {goalId: c.goalId})];
+        const items = [['collabs', log('applied', c.type === 'knowledge' ? '采纳：保存 ' + o.cards.length + ' 张知识卡片' : '采纳为参考')], ev('ai', '采纳 AI ' + COLLAB_TYPES[c.type].name, {goalId: c.goalId})];
         const t = c.taskId && byId('tasks', c.taskId);
         if (c.type === 'growth' && c.reportId) items.push(['reports', Object.assign({}, byId('reports', c.reportId) || {id: c.reportId}, {ai: {summary: o.summary||'', suggestions: o.suggestions||[], collabId: c.id, at: nowISO()}})]);
         if (c.type === 'knowledge' && t) items.push(['tasks', Object.assign({}, t, {learnJson: c.raw, learnState: t.status === 'done' ? 'json_saved' : (t.learnState || 'saved_pending')})]);
