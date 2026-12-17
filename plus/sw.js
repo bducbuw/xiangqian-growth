@@ -1,7 +1,7 @@
 // 每次更新任何文件，都要把版本号加 1
-const CACHE_NAME = 'growth-plus-v4';
-const CORE = ['./','./index.html','./style.css?v=4','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png',
-  './js/db.js?v=4','./js/core.js?v=4','./js/ui.js?v=4','./js/home.js?v=4','./js/task.js?v=4','./js/goals.js?v=4','./js/plans.js?v=4','./js/me.js?v=4','./js/ai.js?v=4','./js/kb.js?v=4','./js/app.js?v=4'];
+const CACHE_NAME = 'growth-plus-v5';
+const CORE = ['./','./index.html','./style.css?v=5','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png',
+  './js/db.js?v=5','./js/core.js?v=5','./js/ui.js?v=5','./js/home.js?v=5','./js/task.js?v=5','./js/goals.js?v=5','./js/plans.js?v=5','./js/me.js?v=5','./js/ai.js?v=5','./js/kb.js?v=5','./js/growth.js?v=5','./js/app.js?v=5'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('growth-plus-') && k !== CACHE_NAME).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

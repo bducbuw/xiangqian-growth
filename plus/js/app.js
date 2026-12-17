@@ -1,5 +1,5 @@
 // Growth 2.0 Plus · 路由与启动
-const APP_VER = 'v4';
+const APP_VER = 'v5';
 const NAV = [['home','🏠','首页'],['goals','🎯','目标'],['plans','🗓️','计划'],['kb','📚','知识库'],['me','🌱','我的']];
 let _lastRoute = '', _scroll = {};
 function parseRoute(){
@@ -12,10 +12,10 @@ function render(){
   if (_lastRoute && _lastRoute !== r.key) _scroll[_lastRoute] = window.scrollY;
   let html = '';
   try {
-    html = r.name === 'goals' ? viewGoals() : r.name === 'goal' ? viewGoal(r.a, r.b) : r.name === 'plans' ? viewPlans(r.q) : r.name === 'plan' ? viewPlan(r.a) : r.name === 'me' ? viewMe() : r.name === 'backup' ? viewBackup() : r.name === 'ai' ? viewAI(r.q) : r.name === 'kb' ? viewKB(r.q) : r.name === 'card' ? viewCard(r.a) : viewHome();
+    html = r.name === 'goals' ? viewGoals() : r.name === 'goal' ? viewGoal(r.a, r.b) : r.name === 'plans' ? viewPlans(r.q) : r.name === 'plan' ? viewPlan(r.a) : r.name === 'me' ? viewMe() : r.name === 'backup' ? viewBackup() : r.name === 'ai' ? viewAI(r.q) : r.name === 'kb' ? viewKB(r.q) : r.name === 'growth' ? viewGrowth(r.q) : r.name === 'card' ? viewCard(r.a) : viewHome();
   } catch(e){ console.error(e); html = '<div class="alert danger">页面出错了：' + esc(e.message) + '</div>'; }
   app.innerHTML = html;
-  const top = {goal:'goals', plan:'plans', backup:'me', ai:'me', card:'kb'}[r.name] || r.name;
+  const top = {goal:'goals', plan:'plans', backup:'me', ai:'me', card:'kb', growth:'me'}[r.name] || r.name;
   $('#nav').innerHTML = '<div class="nav-in">' + NAV.map(([k,ic,l]) => '<a href="#/' + k + '" class="' + (top === k ? 'on' : '') + '"><span class="ic">' + ic + '</span>' + l + '</a>').join('') + '</div>';
   $('#fab').style.display = (r.name === 'home') ? '' : 'none';
   const tb = $('.tabs .on'); if (tb) tb.scrollIntoView({inline:'center', block:'nearest'});

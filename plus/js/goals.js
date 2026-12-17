@@ -92,7 +92,7 @@ function goalMenu(id){
       if (fin.status !== 'passed') return toast('最终成果「' + fin.name + '」还没有验收通过，暂时不能标记完成', true);
     }
     if ((s === 'dropped' || s === 'paused') && !await confirmBox(s === 'dropped' ? '放弃目标' : '暂停目标', s === 'dropped' ? '放弃后目标进入历史区，以后可以重新激活。' : '暂停后任务不会出现在首页，记录全部保留。', '确定', s === 'dropped')) return;
-    closeSheet(); act(() => commit([['goals', Object.assign({}, g, {status: s, updatedAt: nowISO()})], ev('goal', '目标状态改为「' + GOAL_STATUS[s] + '」', {goalId: g.id})]), '已改为' + GOAL_STATUS[s]);
+    closeSheet(); act(() => commit([['goals', Object.assign({}, g, {status: s, updatedAt: nowISO(), doneAt: s === 'done' ? nowISO() : g.doneAt})], ev('goal', '目标状态改为「' + GOAL_STATUS[s] + '」', {goalId: g.id})]), '已改为' + GOAL_STATUS[s]);
   });
 }
 /* 阶段成果 */

@@ -183,7 +183,7 @@ async function autoBackup(){
     LS.set('autoBackupFail', null); LS.set('lastAuto', nowISO());
   } catch(e){ LS.set('autoBackupFail', (e && e.message) || '未知错误'); }
 }
-function buildExport(data){ return {app:'growth-plus', schema:1, version:'2.0-phase2', exportedAt: nowISO(), data}; }
+function buildExport(data){ return {app:'growth-plus', schema:1, version:'2.0-phase3', exportedAt: nowISO(), data}; }
 function validateBackup(obj){
   const errs = [];
   if (!obj || typeof obj !== 'object') return ['文件不是有效的 JSON 对象。'];

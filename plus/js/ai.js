@@ -2,7 +2,8 @@
 const COLLAB_TYPES = {
   plan: {name:'生成计划草案', desc:'让 AI 根据目标和阶段成果安排每天的任务，导入后成为草案，检查后才生效。'},
   knowledge: {name:'整理学习资料', desc:'让 AI 把学习内容整理成知识卡片和挖空题。'},
-  analysis: {name:'分析执行情况', desc:'让 AI 分析进度、逾期和完成情况，给出调整建议。'}
+  analysis: {name:'分析执行情况', desc:'让 AI 分析进度、逾期和完成情况，给出调整建议。'},
+  growth: {name:'分析成长总结', desc:'在成长档案的周总结、月总结里导出。'}
 };
 const COLLAB_STATE = {waiting:'等待导入结果', review:'待审核', applied:'已采纳', modified:'修改后采纳', rejected:'已拒绝', stashed:'暂存'};
 const SCOPES = {goal:'目标信息', outcomes:'阶段成果', plan:'当前正式计划', exec:'近 30 天执行记录', overdue:'逾期与取消的任务', notes:'关联的快速记录'};
@@ -21,6 +22,13 @@ const SCHEMA = {
     collab_id: '原样填写', type: 'knowledge', goal_id: '原样填写', task_id: '原样填写，没有就填空字符串',
     cards: [{title:'知识点名称', core:'核心内容', key_points:'重点', difficulties:'难点', examples:'例子', pitfalls:'易错点', tags:['重点','高频考点','易错','难点','需要理解','记忆困难 中选择或自定义'], related:['相关知识点名称'],
       cloze:[{question:'把关键词替换成 ____ 的句子', answers:['正确答案','其他可接受的答案'], explanation:'解析'}]}]
+  },
+  growth: {
+    collab_id: '原样填写', type: 'growth', goal_id: '原样填写（空字符串）',
+    summary: '这段时间的总体判断，两三句话',
+    findings: [{point:'发现的问题或亮点', evidence:'依据资料中的哪条数据'}],
+    suggestions: [{text:'下一阶段可以调整的方向', reason:'原因'}],
+    uncertain: ['资料不足、无法确定的地方']
   },
   analysis: {
     collab_id: '原样填写', type: 'analysis', goal_id: '原样填写',
@@ -62,6 +70,8 @@ function instructionText(type, extra){
     knowledge: ['本次任务：把下面的学习内容整理成知识卡片和挖空题。',
       '学习内容：' + (extra.content || '见用户另外提供的资料'),
       '要求：每张卡片一个知识点，核心内容准确简洁；每张卡片配 1 到 3 道挖空题，挖空处用 ____ 表示，answers 列出所有可接受的写法。' + (extra.note ? '\n用户补充要求：' + extra.note : '')],
+    growth: ['本次任务：根据资料包里的统计、每日复盘和遇到的问题，分析用户' + extra.label + '的成长情况。',
+      '要求：先肯定做得好的地方，再指出问题，每条发现写明依据；建议要具体、可执行、语气温和。参考标准是用户自己定的，不是官方标准。你的建议只供参考，不会自动修改计划。' + (extra.note ? '\n用户补充要求：' + extra.note : '')],
     analysis: ['本次任务：分析目标「' + extra.goalName + '」最近的执行情况。',
       '要求：指出进度、逾期、取消背后的原因，每条发现写明依据；给出具体可执行的调整建议。你的建议只供用户参考，不会自动修改计划。' + (extra.note ? '\n用户补充要求：' + extra.note : '')]
   }[type];
@@ -85,7 +95,7 @@ function aiExport(pre){
   const t = pre.taskId ? byId('tasks', pre.taskId) : null;
   const type0 = pre.type || 'plan';
   const def = {plan:['goal','outcomes','plan'], knowledge:['goal'], analysis:['goal','outcomes','plan','exec','overdue']};
-  const box = sheet('<h3>导出资料</h3><label class="f">协作类型</label><select class="i" name="type">' + Object.entries(COLLAB_TYPES).map(([k,v]) => '<option value="' + k + '"' + (k === type0 ? ' selected' : '') + '>' + v.name + '</option>').join('') + '</select><div class="small muted" id="tdesc"></div>'
+  const box = sheet('<h3>导出资料</h3><label class="f">协作类型</label><select class="i" name="type">' + Object.entries(COLLAB_TYPES).filter(([k]) => k !== 'growth').map(([k,v]) => '<option value="' + k + '"' + (k === type0 ? ' selected' : '') + '>' + v.name + '</option>').join('') + '</select><div class="small muted" id="tdesc"></div>'
     + '<label class="f">目标</label><select class="i" name="goalId">' + goalOptions(pre.goalId || (t && t.goalId) || gs[0].id, g => g.status === 'active' || g.status === 'paused') + '</select>'
     + '<div id="tfields"></div><label class="f">提供给 AI 的资料（敏感信息默认不导出）</label><div id="scopes"></div>'
     + '<label class="f">补充要求（选填）</label><textarea class="i" name="note" style="min-height:56px"></textarea>'
@@ -146,8 +156,8 @@ function checkResult(o){
   else if (rec.state !== 'waiting') severe.push('这个资料包的结果已经导入过（' + COLLAB_STATE[rec.state] + '），不能重复导入。');
   if (!COLLAB_TYPES[o.type]) severe.push('type 字段不正确。');
   else if (rec && rec.type !== o.type) severe.push('结果类型和资料包不一致。');
-  if (rec && o.goal_id !== rec.goalId) severe.push('goal_id 和资料包里的目标不一致，AI 不能修改目标标识。');
-  if (rec && !byId('goals', rec.goalId)) severe.push('对应的目标已不存在。');
+  if (rec && rec.type !== 'growth' && o.goal_id !== rec.goalId) severe.push('goal_id 和资料包里的目标不一致，AI 不能修改目标标识。');
+  if (rec && rec.type !== 'growth' && !byId('goals', rec.goalId)) severe.push('对应的目标已不存在。');
   if (severe.length) return {severe, warn, rec};
   const dateOk = d => /^\d{4}-\d{2}-\d{2}$/.test(d||'') && !isNaN(new Date(d + 'T00:00:00'));
   if (o.type === 'plan'){
@@ -167,7 +177,7 @@ function checkResult(o){
     if (!Array.isArray(o.cards) || !o.cards.length) severe.push('cards 为空或格式不对。');
     else o.cards.forEach((c, i) => { if (!c.title || !c.core) severe.push('第 ' + (i+1) + ' 张卡片缺少名称或核心内容。'); (c.cloze||[]).forEach((z, j) => { if (!z.question || !Array.isArray(z.answers) || !z.answers.length) warn.push('第 ' + (i+1) + ' 张卡片第 ' + (j+1) + ' 道挖空题不完整。'); else if (!z.question.includes('__')) warn.push('第 ' + (i+1) + ' 张卡片第 ' + (j+1) + ' 道题没有挖空标记。'); }); });
   }
-  if (o.type === 'analysis'){ if (!o.summary && !(o.suggestions||[]).length) severe.push('分析结果没有内容。'); }
+  if (o.type === 'analysis' || o.type === 'growth'){ if (!o.summary && !(o.suggestions||[]).length) severe.push('分析结果没有内容。'); }
   return {severe, warn, rec};
 }
 function aiOpen(id){
@@ -179,11 +189,11 @@ function aiOpen(id){
     if ((c.checkWarn||[]).length) h += '<div class="alert warn"><b>内容检查提醒：</b><br>' + c.checkWarn.map(esc).join('<br>') + '</div>';
     if (o.type === 'plan') h += (o.summary ? '<div class="card" style="box-shadow:none">' + esc(o.summary) + '</div>' : '') + '<div class="card" style="box-shadow:none"><b class="small">建议的计划：' + esc(o.plan_name||'') + '（' + o.tasks.length + ' 项任务）</b>' + o.tasks.slice(0, 40).map(t => '<div class="small item"><div class="grow">' + esc(t.date) + ' · ' + esc(t.title) + (t.minutes ? ' · ' + t.minutes + ' 分钟' : '') + '</div></div>').join('') + (o.tasks.length > 40 ? '<div class="small muted">还有 ' + (o.tasks.length - 40) + ' 项</div>' : '') + '</div>' + ((o.assumptions||[]).length ? '<div class="small muted">AI 的假设：' + o.assumptions.map(esc).join('；') + '</div>' : '');
     if (o.type === 'knowledge') h += o.cards.map(k => '<div class="card" style="box-shadow:none"><b>' + esc(k.title) + '</b><div class="small">' + esc(k.core) + '</div>' + (k.pitfalls ? '<div class="small muted">易错：' + esc(k.pitfalls) + '</div>' : '') + (k.cloze||[]).map(z => '<div class="small" style="margin-top:4px">✎ ' + esc(z.question) + ' <span class="muted">（' + esc((z.answers||[]).join(' / ')) + '）</span></div>').join('') + '</div>').join('');
-    if (o.type === 'analysis') h += '<div class="card" style="box-shadow:none"><b class="small">总体判断</b><div class="small">' + esc(o.summary||'') + '</div></div>' + ((o.findings||[]).length ? '<div class="card" style="box-shadow:none"><b class="small">发现</b>' + o.findings.map(f => '<div class="small">· ' + esc(f.point) + (f.evidence ? ' <span class="muted">（依据：' + esc(f.evidence) + '）</span>' : '') + '</div>').join('') + '</div>' : '') + ((o.suggestions||[]).length ? '<div class="card" style="box-shadow:none"><b class="small">建议</b>' + o.suggestions.map(f => '<div class="small">· ' + esc(f.text) + (f.reason ? ' <span class="muted">（' + esc(f.reason) + '）</span>' : '') + '</div>').join('') + '</div>' : '') + ((o.uncertain||[]).length ? '<div class="small muted">无法确定：' + o.uncertain.map(esc).join('；') + '</div>' : '');
+    if (o.type === 'analysis' || o.type === 'growth') h += '<div class="card" style="box-shadow:none"><b class="small">总体判断</b><div class="small">' + esc(o.summary||'') + '</div></div>' + ((o.findings||[]).length ? '<div class="card" style="box-shadow:none"><b class="small">发现</b>' + o.findings.map(f => '<div class="small">· ' + esc(f.point) + (f.evidence ? ' <span class="muted">（依据：' + esc(f.evidence) + '）</span>' : '') + '</div>').join('') + '</div>' : '') + ((o.suggestions||[]).length ? '<div class="card" style="box-shadow:none"><b class="small">建议</b>' + o.suggestions.map(f => '<div class="small">· ' + esc(f.text) + (f.reason ? ' <span class="muted">（' + esc(f.reason) + '）</span>' : '') + '</div>').join('') + '</div>' : '') + ((o.uncertain||[]).length ? '<div class="small muted">无法确定：' + o.uncertain.map(esc).join('；') + '</div>' : '');
   }
   if (c.state === 'review'){
-    const ap = {plan:'采纳为计划草案', knowledge:'采纳并存入知识库', analysis:'采纳（保存为参考）'}[c.type];
-    h += '<div class="small muted" style="margin-top:8px">' + {plan:'采纳后生成一份计划草案，你还要在计划里检查并点「正式生效」，正式计划才会改变。', knowledge:'采纳后会先预览卡片，你确认后存入知识库，挖空题从明天开始复习。', analysis:'分析只作参考，不会修改任何计划。'}[c.type] + '</div>';
+    const ap = {plan:'采纳为计划草案', knowledge:'采纳并存入知识库', analysis:'采纳（保存为参考）', growth:'采纳到总结里（仅参考）'}[c.type];
+    h += '<div class="small muted" style="margin-top:8px">' + {plan:'采纳后生成一份计划草案，你还要在计划里检查并点「正式生效」，正式计划才会改变。', knowledge:'采纳后会先预览卡片，你确认后存入知识库，挖空题从明天开始复习。', analysis:'分析只作参考，不会修改任何计划。', growth:'采纳后会显示在对应的周 / 月总结里，只作参考，不会修改计划。'}[c.type] + '</div>';
     h += '<div class="btns"><button class="btn primary grow" data-a="ok">' + ap + '</button>' + (c.type === 'plan' ? '<button class="btn grow" data-a="mod">修改后采纳</button>' : '') + '</div><div class="btns"><button class="btn grow" data-a="stash">暂存</button><button class="btn grow danger" data-a="no">拒绝</button></div>';
   }
   if (c.state === 'stashed') h += '<div class="btns"><button class="btn primary grow" data-a="back">继续审核</button></div>';
@@ -195,6 +205,7 @@ function aiOpen(id){
   box.addEventListener('click', async e => {
     const a = e.target.closest('[data-a]'); if (!a) return; const k = a.dataset.a;
     if (k === 'imp'){ closeSheet(); setTimeout(aiImport, 60); }
+    if (k === 're' && c.type === 'growth'){ closeSheet(); setTimeout(() => growthAI(c.reportId), 60); return; }
     if (k === 're'){ closeSheet(); setTimeout(() => aiExport({type: c.type, goalId: c.goalId, taskId: c.taskId}), 60); }
     if (k === 'plan'){ closeSheet(); location.hash = '#/plan/' + c.planId; }
     if (k === 'stash'){ closeSheet(); act(() => commit([['collabs', log('stashed', '暂存')]]), '已暂存'); }
@@ -215,6 +226,7 @@ function aiOpen(id){
       } else {
         const items = [['collabs', log('applied', c.type === 'knowledge' ? '采纳：保存 ' + o.cards.length + ' 张知识卡片（待第二阶段入库）' : '采纳为参考')], ev('ai', '采纳 AI ' + COLLAB_TYPES[c.type].name, {goalId: c.goalId})];
         const t = c.taskId && byId('tasks', c.taskId);
+        if (c.type === 'growth' && c.reportId) items.push(['reports', Object.assign({}, byId('reports', c.reportId) || {id: c.reportId}, {ai: {summary: o.summary||'', suggestions: o.suggestions||[], collabId: c.id, at: nowISO()}})]);
         if (c.type === 'knowledge' && t) items.push(['tasks', Object.assign({}, t, {learnJson: c.raw, learnState: t.status === 'done' ? 'json_saved' : (t.learnState || 'saved_pending')})]);
         act(() => commit(items), '已采纳');
       }

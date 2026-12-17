@@ -52,7 +52,7 @@ function viewHome(){
   h += section('gprog', '目标进度', gb);
 
   // 快速记录
-  h += section('quick', '快速记录', '<div class="two"><button class="btn" onclick="quickNote(\'study\')">📖 学习记录</button><button class="btn" onclick="quickNote(\'idea\')">💡 想法记录</button><button class="btn" onclick="quickNote(\'done\')">✅ 完成记录</button><button class="btn" onclick="quickNote(\'review\')">🌙 每日复盘</button></div><button class="btn block" style="margin-top:10px" onclick="location.hash=\'#/ai\'">🤖 AI 协作中心</button>' + recentNotes());
+  h += section('quick', '快速记录', '<div class="two"><button class="btn" onclick="quickNote(\'study\')">📖 学习记录</button><button class="btn" onclick="quickNote(\'idea\')">💡 想法记录</button><button class="btn" onclick="quickNote(\'done\')">✅ 完成记录</button><button class="btn" onclick="quickNote(\'review\')">🌙 每日复盘</button></div><div class="two" style="margin-top:10px"><button class="btn" onclick="location.hash=\'#/growth\'">📈 成长档案</button><button class="btn" onclick="location.hash=\'#/ai\'">🤖 AI 协作</button></div>' + recentNotes());
   return h;
 }
 function remRow(r){
@@ -112,6 +112,7 @@ async function tempDel(id){ if (!await confirmBox('删除临时任务', '确定�
 const NOTE_T = {study:'学习记录', idea:'想法记录', done:'完成记录', review:'每日复盘'};
 const REVIEW_Q = ['今天计划完成得怎么样？','额外完成了什么？','今天学到了什么？','遇到了什么问题？','今天做得不错的地方','明天准备怎样调整？'];
 function quickNote(type){
+  if (type === 'review') return dailyReview();
   const isR = type === 'review';
   const box = sheet('<h3>' + NOTE_T[type] + '</h3>' + (isR ? REVIEW_Q.map((q,i) => '<label class="f">' + q + '</label><textarea class="i" name="q' + i + '" style="min-height:56px"></textarea>').join('') : '<label class="f">关联目标（选填）</label><select class="i" name="goalId"><option value="">不关联</option>' + goalOptions('', g => g.status === 'active') + '</select><label class="f">内容</label><textarea class="i" name="text"></textarea>')
     + '<div class="btns"><button class="btn grow" data-x>取消</button><button class="btn grow primary" data-ok>保存</button></div>');
