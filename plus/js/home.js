@@ -52,7 +52,7 @@ function viewHome(){
   h += section('gprog', '目标进度', gb);
 
   // 快速记录
-  h += section('quick', '快速记录', '<div class="two"><button class="btn" onclick="quickNote(\'study\')">📖 学习记录</button><button class="btn" onclick="quickNote(\'idea\')">💡 想法记录</button><button class="btn" onclick="quickNote(\'done\')">✅ 完成记录</button><button class="btn" onclick="quickNote(\'review\')">🌙 每日复盘</button></div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px"><button class="btn" onclick="location.hash=\'#/growth\'">📈 成长</button><button class="btn" onclick="location.hash=\'#/reward\'">🎁 奖励屋' + (ticketBalance() ? ' ' + ticketBalance() : '') + '</button><button class="btn" onclick="location.hash=\'#/ai\'">🤖 AI</button></div>' + recentNotes());
+  h += section('quick', '快速记录', '<div class="two"><button class="btn" onclick="quickNote(\'study\')">📖 学习记录</button><button class="btn" onclick="quickNote(\'idea\')">💡 想法记录</button><button class="btn" onclick="quickNote(\'done\')">✅ 完成记录</button><button class="btn" onclick="quickNote(\'review\')">🌙 每日复盘</button></div><button class="btn block" style="margin-top:10px" onclick="location.hash=\'#/reward\'">🎁 奖励屋' + (ticketBalance() ? ' · ' + ticketBalance() + ' 张抽奖券' : '') + '</button>' + recentNotes());
   return h;
 }
 function remRow(r){
