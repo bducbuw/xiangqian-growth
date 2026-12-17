@@ -1,7 +1,7 @@
 // Growth 2.0 Plus · 数据层（IndexedDB 保存业务数据，localStorage 保存轻量设置）
 const DB_NAME = 'growth-plus';
-const DB_VERSION = 4;
-const STORES = ['goals','links','outcomes','acceptances','progress','plans','tasks','events','temps','focus','notes','collabs','cards','clozes','subjects','sources','reviews','scores','reports','memories','snapshots'];
+const DB_VERSION = 5;
+const STORES = ['goals','links','outcomes','acceptances','progress','plans','tasks','events','temps','focus','notes','collabs','cards','clozes','subjects','sources','reviews','scores','reports','memories','tickets','prizes','draws','rmeta','snapshots'];
 const BACKUP_STORES = STORES.filter(s => s !== 'snapshots');
 let _db = null;
 

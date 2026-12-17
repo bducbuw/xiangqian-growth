@@ -63,8 +63,8 @@ function chart(labels, vals, o){
   if (o.line){
     const pts = vals.map((v, i) => v == null ? null : [x(i), y(v)]);
     let d = '', pen = false; pts.forEach(p => { if (!p){ pen = false; return; } d += (pen ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1) + ' '; pen = true; });
-    s += '<path d="' + d + '" fill="none" stroke="#2F5D46" stroke-width="2.2" stroke-linejoin="round"/>' + pts.map(p => p ? '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="3" fill="#2F5D46"/>' : '').join('');
-  } else vals.forEach((v, i) => { if (v == null) return; const h = Math.max(1.5, (H - T - B) * v / max); s += '<rect x="' + (x(i) - bw/2).toFixed(1) + '" y="' + (H - B - h).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="3" fill="' + (o.ref != null && v < o.ref ? '#8FA98F' : '#2F5D46') + '"/>'; });
+    s += '<path d="' + d + '" fill="none" style="stroke:var(--forest)" stroke-width="2.2" stroke-linejoin="round"/>' + pts.map(p => p ? '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="3" style="fill:var(--forest)"/>' : '').join('');
+  } else vals.forEach((v, i) => { if (v == null) return; const h = Math.max(1.5, (H - T - B) * v / max); s += '<rect x="' + (x(i) - bw/2).toFixed(1) + '" y="' + (H - B - h).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="3" style="fill:' + (o.ref != null && v < o.ref ? 'var(--sage)' : 'var(--forest)') + '"/>'; });
   const step = Math.ceil(n / 8);
   labels.forEach((l, i) => { if (i % step === 0 || i === n - 1) s += '<text x="' + x(i).toFixed(1) + '" y="' + (H - 6) + '" font-size="9" text-anchor="middle" fill="#7D857E">' + esc(l) + '</text>'; });
   return s + '</svg>' + (vals.every(v => v == null || v === 0) ? '<div class="small muted" style="text-align:center">暂无记录</div>' : '');
