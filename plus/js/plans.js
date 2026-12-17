@@ -54,7 +54,7 @@ function planNewPick(){
 }
 function planNew(gid){
   const others = S.plans.filter(p => p.state !== 'draft' || p.goalId !== gid);
-  const box = sheet('<h3>新建计划草案</h3><label class="f">草案名称</label><input class="i" name="name" placeholder="例如：1 月基础阶段计划"><label class="f">从哪里开始</label><select class="i" name="src"><option value="">空白计划</option>' + others.map(p => '<option value="' + p.id + '">复制：' + esc((byId('goals', p.goalId)||{}).name) + ' · ' + esc(p.versionName || p.name || '草案') + '</option>').join('') + '</select><div class="small muted">复制其他目标的计划时，只复制任务结构，日期可以之后整体平移。外部 AI 导入将在第四阶段开放。</div><div class="btns"><button class="btn grow" data-x>取消</button><button class="btn primary grow" data-ok>创建草案</button></div>');
+  const box = sheet('<h3>新建计划草案</h3><label class="f">草案名称</label><input class="i" name="name" placeholder="例如：1 月基础阶段计划"><label class="f">从哪里开始</label><select class="i" name="src"><option value="">空白计划</option>' + others.map(p => '<option value="' + p.id + '">复制：' + esc((byId('goals', p.goalId)||{}).name) + ' · ' + esc(p.versionName || p.name || '草案') + '</option>').join('') + '</select><div class="small muted">复制其他目标的计划时，只复制任务结构，日期可以之后整体平移。也可以去 AI 协作中心让 AI 生成草案。</div><div class="btns"><button class="btn grow" data-x>取消</button><button class="btn primary grow" data-ok>创建草案</button></div>');
   $('[data-x]', box).onclick = () => closeSheet();
   $('[data-ok]', box).onclick = async () => {
     const v = formVals(box); const src = v.src ? byId('plans', v.src) : null;

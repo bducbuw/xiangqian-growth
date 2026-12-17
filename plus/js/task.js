@@ -1,5 +1,5 @@
 // Growth 2.0 Plus · 任务执行
-const LEARN_STATE = {learned_pending:'学习已完成，知识待整理', saved_pending:'已保存待整理（学习未完成）', json_saved:'整理资料已保存，待第二阶段生成知识卡片'};
+const LEARN_STATE = {learned_pending:'学习已完成，知识待整理', saved_pending:'已保存待整理（学习未完成）', json_saved:'整理资料已保存，待入库', imported:'已整理入知识库'};
 function openTask(id){
   const t = byId('tasks', id); if (!t) return toast('找不到这项任务', true);
   const g = byId('goals', t.goalId) || {}, o = t.outcomeId ? byId('outcomes', t.outcomeId) : null;
@@ -30,7 +30,7 @@ function openTask(id){
     if (k === 'learn'){ closeSheet(); setTimeout(() => openLearn(t), 50); }
     if (k === 'log'){ closeSheet(); setTimeout(() => logTask(t), 50); }
     if (k === 'continue'){ closeSheet(); act(() => commit([ev('task', '逾期后选择继续执行', {taskId: t.id, goalId: t.goalId})]), '好的，保留原计划继续执行'); }
-    if (k === 'ai') toast('AI 协作中心将在第四阶段开放');
+    if (k === 'ai'){ closeSheet(); setTimeout(() => aiExport({type:'analysis', goalId: t.goalId}), 60); }
     if (k === 'move'){ closeSheet(); setTimeout(() => moveTask(t), 50); }
     if (k === 'cancel'){ const r = await promptBox('取消任务', '取消原因（会保留在历史记录里）'); if (r === null) return; closeSheet(); act(() => commit([['tasks', Object.assign({}, t, {status:'cancelled', cancelReason: r || '未填写', cancelledAt: nowISO()})], ev('task', '取消任务：' + (r||'未填写原因'), {taskId: t.id, goalId: t.goalId})]), '已取消，原内容已保留'); }
   });
@@ -65,17 +65,18 @@ function moveTask(t){
 function openLearn(t){
   const box = sheet('<h3>学习：' + esc(t.title) + '</h3>' + (t.content ? '<div class="card" style="box-shadow:none"><div class="small muted">今天的学习内容</div>' + esc(t.content) + '</div>' : '')
     + '<label class="f">粘贴外部 AI 整理好的 JSON（知识卡片 / 挖空题）</label><textarea class="i" name="json" style="min-height:120px;font-family:monospace;font-size:13px" placeholder="{ &quot;cards&quot;: [ ... ] }">' + esc(t.learnJson||'') + '</textarea>'
-    + '<div id="jchk"></div><div class="small muted">知识卡片预览和正式入库在第二阶段开放；现在会先检查格式并安全保存，不会丢失。</div>'
+    + '<div id="jchk"></div><div class="small muted">检查通过后会先预览卡片和挖空题，你确认后才存入知识库，同时完成这项学习任务。</div><div class="btns"><button class="btn sm" data-ai>📤 生成给 AI 的整理资料包</button></div>'
     + '<div class="btns"><button class="btn primary block" data-j>检查并保存资料，完成学习</button></div>'
     + '<div class="btns"><button class="btn grow" data-l>我已学完，稍后整理</button><button class="btn grow" data-p>保存待整理</button></div>'
     + '<div class="small muted" style="margin-top:6px">「我已学完，稍后整理」= 学习完成、知识还没整理；「保存待整理」= 只保存记录，学习还没完成。</div>');
+  $('[data-ai]', box).onclick = () => { closeSheet(); setTimeout(() => aiExport({type:'knowledge', goalId: t.goalId, taskId: t.id}), 60); };
   $('[data-j]', box).onclick = () => {
     const raw = $('[name=json]', box).value.trim();
     if (!raw){ $('#jchk', box).innerHTML = '<div class="alert warn">还没有粘贴内容。没有整理好可以选下面两个按钮。</div>'; return; }
-    let obj; try { obj = JSON.parse(raw); } catch(e){ $('#jchk', box).innerHTML = '<div class="alert danger">JSON 格式有误：' + esc(e.message) + '。学习记录没有改动，可以修改后再试。</div>'; return; }
-    const cards = Array.isArray(obj) ? obj.length : Array.isArray(obj.cards) ? obj.cards.length : null;
-    closeSheet();
-    act(() => commit([['tasks', Object.assign({}, t, {status:'done', doneAt: nowISO(), learnState:'json_saved', learnJson: raw})], ev('task', '完成学习，保存整理资料' + (cards != null ? '（' + cards + ' 条）' : ''), {taskId: t.id, goalId: t.goalId})]), '学习完成，资料已保存');
+    let obj; try { obj = extractJSON(raw); } catch(e){ $('#jchk', box).innerHTML = '<div class="alert danger">JSON 格式有误：' + esc(e.message) + '。学习记录没有改动，可以修改后再试。</div>'; return; }
+    const p = parseKnowledge(obj);
+    if (p.errs.length){ $('#jchk', box).innerHTML = '<div class="alert danger"><b>内容检查未通过：</b><br>' + p.errs.map(esc).join('<br>') + '<br>学习记录没有改动。也可以先点「保存待整理」。</div>'; return; }
+    closeSheet(); setTimeout(() => kbPreview(p, {taskId: t.id, goalId: t.goalId, raw, finishTask: true, after: () => render()}), 60);
   };
   $('[data-l]', box).onclick = () => { closeSheet(); act(() => commit([['tasks', Object.assign({}, t, {status:'done', doneAt: nowISO(), learnState:'learned_pending'})], ev('task', '学习完成，知识稍后整理', {taskId: t.id, goalId: t.goalId})]), '已记录：学习完成，稍后整理'); };
   $('[data-p]', box).onclick = () => { const raw = $('[name=json]', box).value.trim(); closeSheet(); act(() => commit([['tasks', Object.assign({}, t, {learnState:'saved_pending', learnJson: raw || t.learnJson || ''})], ev('task', '保存待整理（学习未完成）', {taskId: t.id, goalId: t.goalId})]), '已保存待整理'); };

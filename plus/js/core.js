@@ -66,6 +66,7 @@ function checkPlan(plan){
     if (t.outcomeId && !byId('outcomes', t.outcomeId)) warn.push(n + '关联的阶段成果已不存在。');
     (t.dependsOn||[]).forEach(d => { if (!ts.find(x => x.key === d)) warn.push(n + '的前置任务不在本计划中。'); });
   });
+  if (g && g.startDate) ts.forEach(t => { if (t.date && t.date < g.startDate) warn.push('「' + (t.title||'未命名') + '」排在目标起始日期 ' + g.startDate + ' 之前。'); });
   if (g && g.deadline) ts.forEach(t => { if (t.date && t.date > g.deadline) warn.push('「' + (t.title||'未命名') + '」排在目标期限 ' + g.deadline + ' 之后。'); });
   if (g && +g.weeklyHours > 0){
     const perDay = {}; ts.forEach(t => { if (t.date) perDay[t.date] = (perDay[t.date]||0) + (+t.minutes||0); });
@@ -135,6 +136,7 @@ function systemFocus(){
   const pick = [...over.slice(0,1), ...rest.filter(t => (t.priority||2) === 1), ...rest].filter((t,i,a) => a.indexOf(t) === i).slice(0,3);
   const out = pick.map(t => ({id: uid('fc'), text: (isOverdue(t) ? '处理逾期：' : '优先完成：') + t.title, taskId: t.id, source:'system'}));
   const pend = S.tasks.filter(t => t.learnState === 'learned_pending').length;
+  try { const rq = reviewQueue(); if (rq.todo.length && out.length < 3) out.push({id: uid('fc'), text: '完成今日复习 ' + rq.todo.length + ' 道题', source:'system'}); } catch(e){}
   if (pend && out.length < 3) out.push({id: uid('fc'), text: '整理 ' + pend + ' 项已学完但还没整理的学习内容', source:'system'});
   return out;
 }
@@ -151,8 +153,10 @@ function reminders(){
   const bf = LS.get('autoBackupFail', null); if (bf) out.push({key:'autofail', level:'important', text:'上次自动备份失败：' + bf, go:'#/backup'});
   S.goals.filter(g => g.status === 'active' && outcomesOf(g.id).length && weightSum(g.id) !== 100).forEach(g => out.push({key:'w_' + g.id, level:'normal', text:'「' + g.name + '」阶段成果权重合计 ' + weightSum(g.id) + '%，不是 100%。', go:'#/goal/' + g.id + '/outcomes'}));
   S.plans.filter(p => p.state === 'draft' && goalOk(p.goalId)).forEach(p => out.push({key:'draft_' + p.id, level:'normal', text:'「' + (byId('goals', p.goalId)||{}).name + '」有计划草案还没生效。', go:'#/plan/' + p.id}));
-  const lp = S.tasks.filter(t => t.learnState === 'learned_pending' || t.learnState === 'saved_pending').length;
+  const lp = S.tasks.filter(t => ['learned_pending','saved_pending','json_saved'].includes(t.learnState)).length;
   if (lp) out.push({key:'learn', level:'normal', text: lp + ' 项学习内容待整理。', go:'#/goals'});
+  const rv = (S.collabs||[]).filter(c => c.state === 'review').length;
+  if (rv) out.push({key:'ai', level:'important', text: rv + ' 个 AI 结果等待你审核。', go:'#/ai'});
   const st = LS.get('remState', {});
   return out.map(r => Object.assign(r, {state: (st[r.key] && st[r.key].day === d) ? st[r.key].state : 'pending'}));
 }
@@ -179,7 +183,7 @@ async function autoBackup(){
     LS.set('autoBackupFail', null); LS.set('lastAuto', nowISO());
   } catch(e){ LS.set('autoBackupFail', (e && e.message) || '未知错误'); }
 }
-function buildExport(data){ return {app:'growth-plus', schema:1, version:'2.0-phase1', exportedAt: nowISO(), data}; }
+function buildExport(data){ return {app:'growth-plus', schema:1, version:'2.0-phase2', exportedAt: nowISO(), data}; }
 function validateBackup(obj){
   const errs = [];
   if (!obj || typeof obj !== 'object') return ['文件不是有效的 JSON 对象。'];

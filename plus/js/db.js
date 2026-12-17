@@ -1,7 +1,7 @@
 // Growth 2.0 Plus · 数据层（IndexedDB 保存业务数据，localStorage 保存轻量设置）
 const DB_NAME = 'growth-plus';
-const DB_VERSION = 1;
-const STORES = ['goals','links','outcomes','acceptances','progress','plans','tasks','events','temps','focus','notes','snapshots'];
+const DB_VERSION = 3;
+const STORES = ['goals','links','outcomes','acceptances','progress','plans','tasks','events','temps','focus','notes','collabs','cards','clozes','subjects','sources','reviews','snapshots'];
 const BACKUP_STORES = STORES.filter(s => s !== 'snapshots');
 let _db = null;
 
@@ -36,6 +36,7 @@ async function dbPutMany(items){ // items: [[store, obj], ...]
 }
 async function dbPut(store, obj){ return dbPutMany([[store, obj]]); }
 async function dbDelete(store, id){ const db = await openDB(); const tx = db.transaction(store,'readwrite'); tx.objectStore(store).delete(id); return txDone(tx); }
+async function dbDeleteMany(items){ const db = await openDB(); const stores = [...new Set(items.map(i => i[0]))]; const tx = db.transaction(stores, 'readwrite'); items.forEach(([s, id]) => tx.objectStore(s).delete(id)); return txDone(tx); }
 async function dbDump(stores = BACKUP_STORES){ const out = {}; for (const s of stores) out[s] = await dbAll(s); return out; }
 async function dbReplaceAll(data){
   const db = await openDB();

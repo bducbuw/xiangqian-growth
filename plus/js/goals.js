@@ -18,10 +18,11 @@ function goalCard(g){
   if (g.kind === 'sub') return '<div class="card" onclick="location.hash=\'#/goal/' + g.id + '\'" style="cursor:pointer;padding:11px 13px"><div class="row"><b class="grow" style="font-size:14px">' + esc(g.name) + '</b><span class="tag ' + st + '">' + GOAL_STATUS[g.status] + '</span></div>' + bar(p) + '<div class="small muted" style="margin-top:4px">' + p + '% · ' + esc(currentStage(g.id)) + (parentsOf(g.id).length > 1 ? ' · 关联 ' + parentsOf(g.id).length + ' 个主要目标' : '') + '</div></div>';
   return '<div class="card" onclick="location.hash=\'#/goal/' + g.id + '\'" style="cursor:pointer"><div class="row"><h4 class="grow">' + esc(g.name) + '</h4><span class="tag ' + st + '">' + GOAL_STATUS[g.status] + '</span></div>'
     + '<div class="row" style="margin:6px 0 4px"><div class="grow">' + bar(p) + '</div><b style="color:var(--forest)">' + p + '%</b></div>'
-    + '<div class="small muted">当前阶段：' + esc(currentStage(g.id)) + ' · 阶段成果 ' + passed + '/' + os.length + (g.deadline ? ' · 期限 ' + g.deadline : '') + (g.kind === 'main' ? ' · 小目标 ' + childrenOf(g.id).length + ' 个' : '') + '</div></div>';
+    + '<div class="small muted">当前阶段：' + esc(currentStage(g.id)) + ' · 阶段成果 ' + passed + '/' + os.length + (g.deadline ? ' · ' + daysLeftText(g) : '') + (g.kind === 'main' ? ' · 小目标 ' + childrenOf(g.id).length + ' 个' : '') + '</div></div>';
 }
 function goalCreate(){
   const box = sheet('<h3>新目标</h3><label class="f">目标名称</label><input class="i" name="name" placeholder="例如：完成执业兽医考试备考"><label class="f">最终想达到的结果</label><textarea class="i" name="result" placeholder="例如：2027 年考试一次通过"></textarea>'
+    + '<div class="two"><div><label class="f">起始日期</label><input class="i" type="date" name="startDate" value="' + today() + '"></div><div><label class="f">截止日期</label><input class="i" type="date" name="deadline"></div></div><div class="small muted">点日期框会弹出日历，截止日期可以之后再定。</div>'
     + '<label class="f">目标类型</label><select class="i" name="kind">' + opt(GOAL_KIND, 'main') + '</select><div id="parentPick"></div>'
     + '<div class="small muted" style="margin-top:8px">创建后可以慢慢补充基础、期限、投入时间等，不需要马上制定计划。</div><div class="btns"><button class="btn grow" data-x>取消</button><button class="btn primary grow" data-ok>创建</button></div>');
   const kind = $('[name=kind]', box);
@@ -30,7 +31,8 @@ function goalCreate(){
   $('[data-x]', box).onclick = () => closeSheet();
   $('[data-ok]', box).onclick = async () => {
     const v = formVals(box); if (!v.name) return toast('请填写目标名称', true); if (!v.result) return toast('请写下最终想达到的结果', true);
-    const g = {id: uid('g'), name: v.name, result: v.result, kind: v.kind, status:'active', priority: 2, createdAt: nowISO(), updatedAt: nowISO()};
+    if (v.deadline && v.startDate && v.deadline < v.startDate) return toast('截止日期不能早于起始日期', true);
+    const g = {id: uid('g'), name: v.name, result: v.result, startDate: v.startDate, deadline: v.deadline, kind: v.kind, status:'active', priority: 2, createdAt: nowISO(), updatedAt: nowISO()};
     const items = [['goals', g], ev('goal', '创建目标「' + g.name + '」', {goalId: g.id})];
     if (v.parent) items.push(['links', {id: uid('ln'), parentId: v.parent, childId: g.id, createdAt: nowISO()}]);
     closeSheet(); await act(() => commit(items), '目标已创建'); location.hash = '#/goal/' + g.id;
@@ -47,9 +49,9 @@ function viewGoal(id, tab){
 }
 function gOverview(g){
   const p = goalProgress(g.id), par = parentsOf(g.id), ch = childrenOf(g.id);
-  let h = '<div class="card"><div class="row"><span class="tag">' + GOAL_KIND[g.kind] + '</span><span class="tag ' + (g.status === 'paused' ? 'warn' : '') + '">' + GOAL_STATUS[g.status] + '</span><span class="tag gray">优先级 ' + PRI[g.priority||2] + '</span></div>'
+  let h = countdownCard(g) + '<div class="card"><div class="row"><span class="tag">' + GOAL_KIND[g.kind] + '</span><span class="tag ' + (g.status === 'paused' ? 'warn' : '') + '">' + GOAL_STATUS[g.status] + '</span><span class="tag gray">优先级 ' + PRI[g.priority||2] + '</span></div>'
     + '<div class="row" style="margin:10px 0 4px"><div class="grow">' + bar(p) + '</div><b style="color:var(--forest);font-size:18px">' + p + '%</b></div><div class="small muted">进度由阶段成果计算，不等于任务完成率。当前阶段：' + esc(currentStage(g.id)) + '</div></div>';
-  const F = [['result','最终想达到的结果'],['baseline','当前基础'],['deadline','预计完成时间'],['weeklyHours','每周可投入时间（小时）'],['why','为什么想完成'],['obstacles','可能遇到的困难'],['doneCriteria','怎样才算真正完成']];
+  const F = [['result','最终想达到的结果'],['baseline','当前基础'],['weeklyHours','每周可投入时间（小时）'],['why','为什么想完成'],['obstacles','可能遇到的困难'],['doneCriteria','怎样才算真正完成']];
   h += '<div class="card"><div class="row"><h4 class="grow">目标信息</h4><button class="btn sm" onclick="goalEdit(\'' + g.id + '\')">完善 / 修改</button></div><dl class="kv">' + F.map(([k,l]) => '<dt>' + l + '</dt><dd>' + (g[k] ? esc(g[k]) : '<span class="muted">未填写</span>') + '</dd>').join('') + '</dl></div>';
   if (g.kind === 'sub' || par.length) h += '<div class="card"><h4>服务的主要目标</h4>' + (par.length ? par.map(x => '<div class="item"><div class="grow t" onclick="location.hash=\'#/goal/' + x.id + '\'" style="cursor:pointer">' + esc(x.name) + '</div><button class="mini" onclick="goalUnlink(\'' + x.id + '\',\'' + g.id + '\')">解除关联</button></div>').join('') : '<div class="empty">还没有关联。</div>') + (g.kind === 'sub' ? '<div class="btns"><button class="btn sm" onclick="goalLink(\'' + g.id + '\')">＋ 关联主要目标</button></div>' : '') + '</div>';
   if (g.kind === 'main') h += '<div class="card"><h4>关联的小目标</h4>' + (ch.length ? ch.map(x => '<div class="item"><div class="grow"><div class="t" onclick="location.hash=\'#/goal/' + x.id + '\'" style="cursor:pointer">' + esc(x.name) + '</div><div class="m">' + goalProgress(x.id) + '% · ' + GOAL_STATUS[x.status] + '</div></div><button class="mini" onclick="goalUnlink(\'' + g.id + '\',\'' + x.id + '\')">解除关联</button></div>').join('') : '<div class="empty">还没有小目标。</div>') + '<div class="small muted">解除关联只删除关系，不会删除小目标本身。</div></div>';
@@ -59,11 +61,11 @@ function goalEdit(id){
   const g = byId('goals', id);
   const box = sheet('<h3>完善目标</h3><label class="f">目标名称</label><input class="i" name="name" value="' + esc(g.name) + '"><label class="f">最终想达到的结果</label><textarea class="i" name="result">' + esc(g.result||'') + '</textarea>'
     + '<div class="two"><div><label class="f">目标类型</label><select class="i" name="kind">' + opt(GOAL_KIND, g.kind) + '</select></div><div><label class="f">优先级</label><select class="i" name="priority">' + opt(PRI, g.priority||2) + '</select></div></div>'
-    + '<label class="f">当前基础</label><textarea class="i" name="baseline">' + esc(g.baseline||'') + '</textarea><div class="two"><div><label class="f">预计完成时间</label><input class="i" type="date" name="deadline" value="' + esc(g.deadline||'') + '"></div><div><label class="f">每周可投入（小时）</label><input class="i" type="number" min="0" step="0.5" name="weeklyHours" value="' + esc(g.weeklyHours||'') + '"></div></div>'
+    + '<label class="f">当前基础</label><textarea class="i" name="baseline">' + esc(g.baseline||'') + '</textarea><div class="two"><div><label class="f">起始日期</label><input class="i" type="date" name="startDate" value="' + esc(g.startDate||'') + '"></div><div><label class="f">截止日期</label><input class="i" type="date" name="deadline" value="' + esc(g.deadline||'') + '"></div></div><label class="f">每周可投入（小时）</label><input class="i" type="number" min="0" step="0.5" name="weeklyHours" value="' + esc(g.weeklyHours||'') + '">'
     + '<label class="f">为什么想完成这个目标</label><textarea class="i" name="why">' + esc(g.why||'') + '</textarea><label class="f">可能遇到的困难</label><textarea class="i" name="obstacles">' + esc(g.obstacles||'') + '</textarea><label class="f">怎样才算真正完成</label><textarea class="i" name="doneCriteria">' + esc(g.doneCriteria||'') + '</textarea>'
     + '<div class="btns"><button class="btn grow" data-x>取消</button><button class="btn primary grow" data-ok>保存</button></div>');
   $('[data-x]', box).onclick = () => closeSheet();
-  $('[data-ok]', box).onclick = () => { const v = formVals(box); if (!v.name) return toast('目标名称不能为空', true); v.priority = +v.priority; closeSheet(); act(() => commit([['goals', Object.assign({}, g, v, {updatedAt: nowISO()})], ev('goal', '修改目标信息', {goalId: g.id})]), '已保存'); };
+  $('[data-ok]', box).onclick = () => { const v = formVals(box); if (!v.name) return toast('目标名称不能为空', true); if (v.deadline && v.startDate && v.deadline < v.startDate) return toast('截止日期不能早于起始日期', true); v.priority = +v.priority; closeSheet(); act(() => commit([['goals', Object.assign({}, g, v, {updatedAt: nowISO()})], ev('goal', '修改目标信息', {goalId: g.id})]), '已保存'); };
 }
 function goalLink(childId){
   const cands = S.goals.filter(g => g.kind === 'main' && g.id !== childId && !S.links.find(l => l.parentId === g.id && l.childId === childId));
@@ -154,11 +156,12 @@ function gPlan(g){
     h += '<div class="card"><div class="row"><h4 class="grow">正式计划 ' + esc(ap.versionName || 'V' + ap.version) + '</h4><span class="tag">生效中</span></div><div class="small muted">生效于 ' + fmtT(ap.activatedAt) + (ap.reason ? ' · ' + esc(ap.reason) : '') + '</div><div class="row" style="margin-top:6px"><div class="grow">' + bar(ts.length ? dn / ts.length * 100 : 0) + '</div><span class="small">' + dn + '/' + ts.length + '</span></div><div class="btns"><button class="btn sm" onclick="location.hash=\'#/plans?g=' + g.id + '\'">查看日历</button><button class="btn sm" onclick="planCopy(\'' + ap.id + '\')">基于此版本修改</button></div></div>';
   } else h += '<div class="card"><h4>还没有正式计划</h4><div class="small muted">先建一份草案，把目标拆成每天的任务，检查后再正式生效。</div></div>';
   h += '<div class="group-h">计划草案</div>' + (drafts.length ? drafts.map(p => '<div class="card" onclick="location.hash=\'#/plan/' + p.id + '\'" style="cursor:pointer"><div class="row"><b class="grow">' + esc(p.name || '未命名草案') + '</b><span class="tag info">草案</span></div><div class="small muted">' + (p.tasks||[]).length + ' 项任务 · ' + esc(p.sourceNote||'手动创建') + '</div></div>').join('') : '<div class="empty">暂无草案。</div>');
-  h += '<div class="btns"><button class="btn primary" onclick="planNew(\'' + g.id + '\')">＋ 新建计划草案</button></div>';
+  h += '<div class="btns"><button class="btn primary" onclick="planNew(\'' + g.id + '\')">＋ 新建计划草案</button><button class="btn" onclick="aiExport({type:\'plan\', goalId:\'' + g.id + '\'})">🤖 让 AI 生成</button><button class="btn ghost" onclick="location.hash=\'#/ai?g=' + g.id + '\'">协作记录</button></div>';
   if (arch.length) h += section('parch_' + g.id, '历史版本', arch.map(p => '<div class="item"><div class="grow"><div class="t">' + esc(p.versionName || 'V' + p.version) + '</div><div class="m">' + fmtT(p.activatedAt) + ' 生效 · ' + (p.tasks||[]).length + ' 项任务' + (p.reason ? ' · ' + esc(p.reason) : '') + '</div></div><button class="mini" onclick="planCopy(\'' + p.id + '\',true)">恢复此版本</button></div>').join(''), {closed: true, count: arch.length});
   return h;
 }
-function gKnow(g){ return '<div class="card"><h4>知识与资料</h4><div class="small muted">知识库、知识卡片和资料索引将在第二阶段开放。到时这里会显示和这个目标有关的知识。</div></div>' + learnPending(g.id); }
+function gKnow(g){ return gKnowV2(g); }
+function gKnowOld(g){ return '<div class="card"><h4>知识与资料</h4><div class="small muted">知识库、知识卡片和资料索引将在第二阶段开放。到时这里会显示和这个目标有关的知识。</div></div>' + learnPending(g.id); }
 function learnPending(gid){
   const ts = S.tasks.filter(t => t.goalId === gid && t.learnState); if (!ts.length) return '';
   return '<div class="card"><h4>学习整理状态</h4>' + ts.map(t => '<div class="item"><div class="grow"><div class="t" onclick="openTask(\'' + t.id + '\')" style="cursor:pointer">' + esc(t.title) + '</div><div class="m">' + LEARN_STATE[t.learnState] + '</div></div></div>').join('') + '</div>';
@@ -175,4 +178,35 @@ function gGrowth(g){
   const done = ts.filter(t => t.status === 'done').length, can = ts.filter(t => t.status === 'cancelled').length;
   return '<div class="stats"><div class="stat"><small>目标进度</small><b>' + goalProgress(g.id) + '%</b></div><div class="stat"><small>完成任务</small><b>' + done + '</b><span>共 ' + ts.length + ' 项</span></div><div class="stat"><small>取消任务</small><b>' + can + '</b></div></div>'
     + '<div class="card"><h4>进度变化历史</h4>' + (pg.length ? pg.map(p => '<div class="item"><div class="grow"><div class="t">' + p.from + '% → ' + p.to + '%</div><div class="m">' + esc(p.reason) + ' · ' + fmtT(p.at) + (p.planVersion ? ' · 计划 ' + p.planVersion : '') + ' · ' + esc(p.source) + '</div></div></div>').join('') : '<div class="empty">进度还没有变化。</div>') + '</div><div class="small muted" style="text-align:center">完整的成长档案（复盘、周月总结、趋势图）将在第三阶段开放。</div>';
+}
+
+function daysBetween(a, b){ return Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 864e5); }
+function daysLeftText(g){ if (!g.deadline) return ''; const n = daysBetween(today(), g.deadline); return n > 0 ? '剩 ' + n + ' 天' : n === 0 ? '今天截止' : '已过期 ' + (-n) + ' 天'; }
+function countdownCard(g){
+  const s = g.startDate, d = g.deadline;
+  if (!s && !d) return '<div class="card cd"><div class="cd-l">GOAL PERIOD</div><div class="row"><div class="grow small muted">还没有设置起止日期</div><button class="btn sm" onclick="goalDates(\'' + g.id + '\')">设置日期</button></div></div>';
+  const n = d ? daysBetween(today(), d) : null;
+  const total = s && d ? Math.max(1, daysBetween(s, d)) : 0, gone = s ? daysBetween(s, today()) : 0;
+  const tp = total ? Math.max(0, Math.min(100, Math.round(gone / total * 100))) : 0;
+  let big = n == null ? '—' : n > 0 ? n + '<small>天</small>' : n === 0 ? '今天' : (-n) + '<small>天</small>';
+  let sub = n == null ? '未设截止日期' : n > 0 ? '距离截止日期' : n === 0 ? '截止日' : '已超过截止日期';
+  return '<div class="card cd"><div class="row" style="align-items:flex-start"><div class="grow"><div class="cd-l">GOAL PERIOD</div><h4 style="margin:2px 0 4px;font-size:18px">' + esc(g.name) + '</h4><div class="small muted">' + (s ? fmtLong(s) : '未设起始') + ' — ' + (d ? fmtLong(d) : '未设截止') + '</div></div><div style="text-align:right"><div class="cd-n' + (n != null && n < 0 ? ' late' : '') + '">' + big + '</div><div class="small muted">' + sub + '</div></div></div>'
+    + '<div class="two" style="margin-top:12px"><button class="datebtn" onclick="goalDates(\'' + g.id + '\',\'startDate\')"><small>起始日期</small>' + (s ? s.replace(/-/g,'/') : '点击选择') + '</button><button class="datebtn" onclick="goalDates(\'' + g.id + '\',\'deadline\')"><small>截止日期</small>' + (d ? d.replace(/-/g,'/') : '点击选择') + '</button></div>'
+    + (total ? '<div class="row small muted" style="margin-top:10px"><span class="grow">时间已过 ' + tp + '%</span><span>目标进度 ' + goalProgress(g.id) + '%</span></div>' + bar(tp) : '') + '</div>';
+}
+function fmtLong(k){ const d = new Date(k + 'T00:00:00'); return d.getFullYear() + '年' + (d.getMonth()+1) + '月' + d.getDate() + '日'; }
+// 点击日期直接弹出系统日历
+function goalDates(id, field){
+  const g = byId('goals', id); field = field || 'deadline';
+  const inp = document.createElement('input'); inp.type = 'date'; inp.value = g[field] || (field === 'startDate' ? today() : '');
+  inp.style.cssText = 'position:fixed;left:50%;top:50%;opacity:0;width:1px;height:1px';
+  document.body.appendChild(inp);
+  inp.onchange = () => {
+    const v = inp.value; inp.remove(); if (!v) return;
+    const s = field === 'startDate' ? v : g.startDate, d = field === 'deadline' ? v : g.deadline;
+    if (s && d && d < s) return toast('截止日期不能早于起始日期', true);
+    act(() => commit([['goals', Object.assign({}, g, {[field]: v, updatedAt: nowISO()})], ev('goal', (field === 'startDate' ? '起始日期' : '截止日期') + '设为 ' + v, {goalId: g.id})]), '日期已更新');
+  };
+  inp.onblur = () => setTimeout(() => inp.remove(), 1500);
+  try { inp.showPicker(); } catch(e){ inp.focus(); inp.click(); }
 }

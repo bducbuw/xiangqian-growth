@@ -12,7 +12,7 @@ function viewHome(){
   let h = '<div class="greet"><h2>' + greeting() + (name ? '，' + esc(name) : '') + '</h2><p>' + today().replace(/-/g,'.') + ' · ' + weekdayCN() + '</p><div class="quote">' + esc(quote()) + '</div></div>';
   h += '<div class="stats">'
     + '<button class="stat" onclick="location.hash=\'#/plans\'"><small>正式任务</small><b>' + (todays.length ? doneN + '/' + todays.length : '—') + '</b><span>' + (todays.length ? '已完成' : '今天无正式任务') + '</span></button>'
-    + '<button class="stat" onclick="toast(\'知识库与复习将在第二阶段开放\')"><small>今日复习</small><b class="soft">今日无需复习</b><span>&nbsp;</span></button>'
+    + homeReviewStat()
     + '<button class="stat" onclick="location.hash=\'#/goals\'"><small>进行中目标</small><b>' + ag + '</b><span>个目标</span></button></div>';
 
   // 重要提醒：重要的直接显示，普通的折叠
@@ -36,7 +36,7 @@ function viewHome(){
   h += section('tasks', '今日正式任务', homeTasks(formal), {count: todays.length ? doneN + '/' + todays.length : ''});
 
   // 今日复习
-  h += section('review', '今日复习', '<div class="empty">今日无需复习。知识卡片和挖空复习将在第二阶段开放。</div>', {closed: true});
+  h += homeReviewSection();
 
   // 临时任务
   const temps = S.temps.filter(t => t.date === today() || (!t.done && t.date < today()));
@@ -52,7 +52,7 @@ function viewHome(){
   h += section('gprog', '目标进度', gb);
 
   // 快速记录
-  h += section('quick', '快速记录', '<div class="two"><button class="btn" onclick="quickNote(\'study\')">📖 学习记录</button><button class="btn" onclick="quickNote(\'idea\')">💡 想法记录</button><button class="btn" onclick="quickNote(\'done\')">✅ 完成记录</button><button class="btn" onclick="quickNote(\'review\')">🌙 每日复盘</button></div>' + recentNotes());
+  h += section('quick', '快速记录', '<div class="two"><button class="btn" onclick="quickNote(\'study\')">📖 学习记录</button><button class="btn" onclick="quickNote(\'idea\')">💡 想法记录</button><button class="btn" onclick="quickNote(\'done\')">✅ 完成记录</button><button class="btn" onclick="quickNote(\'review\')">🌙 每日复盘</button></div><button class="btn block" style="margin-top:10px" onclick="location.hash=\'#/ai\'">🤖 AI 协作中心</button>' + recentNotes());
   return h;
 }
 function remRow(r){

@@ -6,8 +6,8 @@ function viewMe(){
   let h = '<div class="topbar"><h1>我的</h1></div>';
   h += '<div class="card"><div class="row"><div style="width:52px;height:52px;border-radius:18px;background:var(--leaf);display:grid;place-items:center;font-size:24px">🌱</div><div class="grow"><h4>' + esc(pf.name || '还没有设置名字') + '</h4><div class="small muted">' + esc(pf.motto || '写一句给自己的话') + '</div></div><button class="btn sm" onclick="profileEdit()">编辑</button></div>'
     + '<div class="stats" style="margin:12px 0 0"><div class="stat" style="box-shadow:none;background:var(--leaf2)"><small>进行中目标</small><b>' + activeGoals().length + '</b></div><div class="stat" style="box-shadow:none;background:var(--leaf2)"><small>累计完成任务</small><b>' + S.tasks.filter(t => t.status === 'done').length + '</b></div><div class="stat" style="box-shadow:none;background:var(--leaf2)"><small>记录天数</small><b>' + new Set(S.events.map(e => e.at.slice(0,10))).size + '</b></div></div></div>';
-  h += '<div class="card"><h4>数据状态</h4><dl class="kv"><dt>最近手动备份</dt><dd>' + (lastExport ? fmtT(lastExport) : '<span style="color:var(--warn)">还没有导出过</span>') + '</dd><dt>最近自动备份</dt><dd>' + (lastAuto ? fmtT(lastAuto) : '暂无') + '</dd><dt>存储方式</dt><dd>保存在本机浏览器' + (persisted === true ? '（已申请长期保存）' : persisted === false ? '（浏览器未允许长期保存）' : '') + '</dd></dl><div class="btns"><button class="btn primary grow" onclick="location.hash=\'#/backup\'">数据备份与恢复</button></div></div>';
-  const items = [['🎯','目标管理','#/goals'],['🗓️','计划中心','#/plans'],['⏰','提醒设置','about:rem'],['🎨','外观与主题','soon:第五阶段（奖励屋）开放主题皮肤'],['🎁','奖励屋管理','soon:第五阶段开放'],['🤖','AI 协作中心','soon:第四阶段开放'],['📘','使用说明','about:help'],['ℹ️','关于 Growth','about:about']];
+  h += '<div class="card"><h4>数据状态</h4><dl class="kv"><dt>最近手动备份</dt><dd>' + (lastExport ? fmtT(lastExport) : '<span style="color:var(--warn)">还没有导出过</span>') + '</dd><dt>最近自动备份</dt><dd>' + (lastAuto ? fmtT(lastAuto) : '暂无') + '</dd><dt>待审核 AI 结果</dt><dd>' + S.collabs.filter(c => c.state === 'review').length + ' 个</dd><dt>存储方式</dt><dd>保存在本机浏览器' + (persisted === true ? '（已申请长期保存）' : persisted === false ? '（浏览器未允许长期保存）' : '') + '</dd></dl><div class="btns"><button class="btn primary grow" onclick="location.hash=\'#/backup\'">数据备份与恢复</button></div></div>';
+  const items = [['📚','知识库','#/kb'],['🎯','目标管理','#/goals'],['🗓️','计划中心','#/plans'],['⏰','提醒设置','about:rem'],['🎨','外观与主题','soon:第五阶段（奖励屋）开放主题皮肤'],['🎁','奖励屋管理','soon:第五阶段开放'],['🤖','AI 协作中心','#/ai'],['📘','使用说明','about:help'],['ℹ️','关于 Growth','about:about']];
   h += '<div class="card">' + items.map(([ic,l,go]) => '<div class="item" style="cursor:pointer" onclick="meGo(\'' + go + '\')"><span style="font-size:18px">' + ic + '</span><div class="grow t">' + l + '</div><span class="muted small">' + (go.startsWith('soon:') ? '即将开放' : '›') + '</span></div>').join('') + '</div>';
   h += '<div class="foot-note">Growth 2.0 Plus · 第一阶段 · 数据只保存在这台设备上</div>';
   return h;
@@ -18,7 +18,7 @@ function meGo(go){
   const k = go.slice(6);
   if (k === 'rem') return sheet('<h3>提醒设置</h3><div class="small">第一阶段的提醒显示在首页「重要提醒」里：任务逾期、超过 14 天没有备份到手机外、自动备份失败会直接显示；权重不是 100%、草案未生效、学习待整理等普通提醒默认折叠。<br><br>每条提醒可以标记「已处理」或「暂不处理」，当天不再显示；查看不等于处理，忽略也不会自动修改计划。</div><div class="btns"><button class="btn block" onclick="closeSheet()">知道了</button></div>');
   if (k === 'help') return sheet('<h3>使用说明</h3><div class="small" style="line-height:1.8"><b>1. 建目标</b>：目标中心 → 新目标，只填名称和想达到的结果。<br><b>2. 设阶段成果</b>：目标详情 → 阶段成果，设好权重（合计 100%）和最终成果。进度按成果算，不按任务数算。<br><b>3. 做计划</b>：目标详情 → 目标计划 → 新建草案，添加每天的任务（可以连续重复添加），检查后正式生效。<br><b>4. 每天执行</b>：首页按目标列出今天的正式任务，勾选完成；学习任务点开后可以粘贴 AI 整理的 JSON，或选「我已学完，稍后整理」。<br><b>5. 临时任务</b>：计划外的事记在首页临时任务，不影响正式完成率。<br><b>6. 备份</b>：我的 → 数据备份与恢复 → 导出完整备份，存到电脑或网盘。换手机时在新手机导入。<br><br>数据存在本机浏览器里，<b>不要清除这个网站的数据</b>。</div><div class="btns"><button class="btn block" onclick="closeSheet()">知道了</button></div>');
-  if (k === 'about') return sheet('<h3>关于 Growth 2.0 Plus</h3><div class="small" style="line-height:1.8">个人成长与学习管理系统：目标 — 计划 — 执行 — 知识 — 复习 — 复盘 — 奖励。<br><br>当前是第一阶段：首页、目标中心、计划中心、任务执行、本地数据保存、备份与恢复。<br>第二阶段：知识库与复习；第三阶段：成长档案；第四阶段：AI 协作中心；第五阶段：奖励屋。<br><br>不需要账号，不上传云端，数据只在你的设备上。</div><div class="btns"><button class="btn block" onclick="closeSheet()">关闭</button></div>');
+  if (k === 'about') return sheet('<h3>关于 Growth 2.0 Plus</h3><div class="small" style="line-height:1.8">个人成长与学习管理系统：目标 — 计划 — 执行 — 知识 — 复习 — 复盘 — 奖励。<br><br>已完成：首页、目标中心、计划中心、任务执行、本地数据保存、备份与恢复；知识库与复习；AI 协作中心。<br>后续：成长档案、奖励屋。<br><br>不需要账号，不上传云端，数据只在你的设备上。</div><div class="btns"><button class="btn block" onclick="closeSheet()">关闭</button></div>');
 }
 function profileEdit(){
   const pf = LS.get('profile', {});
@@ -41,11 +41,23 @@ function viewBackup(){
 function snapCount(d){ d = d || {}; return '目标 ' + (d.goals||[]).length + ' · 计划 ' + (d.plans||[]).length + ' · 任务 ' + (d.tasks||[]).length; }
 function download(name, text){
   const blob = new Blob([text], {type:'application/json'}); const url = URL.createObjectURL(blob);
-  const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+  const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+  // 告诉用户文件去了哪里，并提供直接分享（发到微信、AI App、文件管理）
+  setTimeout(() => {
+    let file = null; try { file = new File([blob], name, {type:'application/json'}); } catch(e){}
+    const canShare = file && navigator.canShare && navigator.canShare({files:[file]});
+    const box = sheet('<h3>文件已生成</h3><div class="card" style="box-shadow:none;padding:12px"><div class="small muted">文件名</div><b style="word-break:break-all">' + esc(name) + '</b></div>'
+      + '<div class="small">一般保存在手机的<b>「下载」文件夹</b>：打开「文件管理」→「下载」或「最近」，按文件名查找。用浏览器打开时，也可以在浏览器菜单的「下载」里找到。</div>'
+      + '<div class="small muted" style="margin-top:6px">' + (canShare ? '找不到的话，用下面的「分享文件」直接发到微信、AI App 或文件管理，最省事。' : '找不到的话，点「复制内容」，再粘贴到 AI 对话框或备忘录。') + '</div>'
+      + '<div class="btns">' + (canShare ? '<button class="btn primary grow" data-sh>分享文件</button>' : '') + '<button class="btn grow" data-re>重新下载</button><button class="btn grow" data-cp>复制内容</button></div>');
+    const sh = $('[data-sh]', box); if (sh) sh.onclick = async () => { try { await navigator.share({files:[file], title: name}); } catch(e){ if (e.name !== 'AbortError') toast('分享失败，请改用复制', true); } };
+    $('[data-re]', box).onclick = () => { const b = document.createElement('a'); b.href = URL.createObjectURL(blob); b.download = name; document.body.appendChild(b); b.click(); b.remove(); };
+    $('[data-cp]', box).onclick = async () => { try { await navigator.clipboard.writeText(text); toast('已复制全部内容'); } catch(e){ toast('复制失败', true); } };
+  }, 350);
 }
 async function doExport(){
   try { const data = await dbDump(); const txt = JSON.stringify(buildExport(data), null, 1);
-    download('growth-plus-backup-' + today() + '.json', txt); LS.set('lastExport', nowISO()); toast('备份文件已生成，请确认它保存到了下载文件夹'); render();
+    download('growth-plus-backup-' + today() + '.json', txt); LS.set('lastExport', nowISO()); render();
   } catch(e){ toast('导出失败：' + e.message, true); }
 }
 async function doCopyExport(){
