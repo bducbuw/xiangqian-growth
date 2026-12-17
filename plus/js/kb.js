@@ -28,8 +28,8 @@ function reviewQueue(){
     if (room > 0){ const add = due.filter(z => !q.ids.includes(z.id)).sort((a,b) => a.next.localeCompare(b.next)).slice(0, room).map(z => z.id); if (add.length){ q.ids = q.ids.concat(add); LS.set('reviewDay', q); } }
   }
   const ids = q.ids.filter(id => byId('clozes', id));
-  const doneIds = new Set(S.reviews.filter(r => r.day === d && r.result !== 'skip').map(r => r.clozeId));
-  const skipIds = new Set(S.reviews.filter(r => r.day === d && r.result === 'skip').map(r => r.clozeId));
+  const doneIds = new Set(S.reviews.filter(r => r.day === d && r.mode !== 'random' && r.result !== 'skip').map(r => r.clozeId));
+  const skipIds = new Set(S.reviews.filter(r => r.day === d && r.mode !== 'random' && r.result === 'skip').map(r => r.clozeId));
   return {ids, done: ids.filter(id => doneIds.has(id)), todo: ids.filter(id => !doneIds.has(id) && !skipIds.has(id)), skipped: ids.filter(id => skipIds.has(id) && !doneIds.has(id)), waiting: Math.max(0, due.length - ids.filter(id => !doneIds.has(id)).length)};
 }
 function homeReviewStat(){
@@ -83,7 +83,7 @@ function kbHub(){
     + tile('🏷️', '标签', tags.size + ' 个', '在用的标签', 'tagManage()')
     + tile('📊', '统计', (st.mastered||0) + ' 张已掌握', '掌握情况与正确率', 'kbStats(kbScope())')
     + tile('⚙️', '复习设置', '每天 ' + reviewLimit() + ' 道', '所有目标共用', 'kbLimit()')
-    + '</div>';
+    + '</div><button class="btn primary block" style="margin:10px 0" onclick="randomTest(kbScope())">🎲 随机测试</button>';
   if (g){
     const ts = S.tasks.filter(t => t.goalId === g && t.learnState && t.learnState !== 'imported');
     if (ts.length) h += '<div class="card"><h4>学习整理状态</h4>' + ts.map(t => '<div class="item"><div class="grow"><div class="t">' + esc(t.title) + '</div><div class="m">' + LEARN_STATE[t.learnState] + '</div></div><button class="btn sm" onclick="learnToKB(\'' + t.id + '\')">' + (t.learnJson ? '继续导入' : '去整理') + '</button></div>').join('') + '</div>';
@@ -116,7 +116,7 @@ async function kbLimit(){
   const v = await promptBox('每天复习题数', '所有目标共用。题目过多时会顺延到之后，逾期题优先', String(reviewLimit())); if (v === null) return;
   const n = parseInt(v); if (!(n > 0 && n <= 200)) return toast('请输入 1 到 200 之间的数字', true);
   LS.set('reviewLimit', n); const q = LS.get('reviewDay', null);
-  if (q && q.day === today() && q.ids.length > n){ const dn = new Set(S.reviews.filter(r => r.day === today()).map(r => r.clozeId)); q.ids = q.ids.filter(id => dn.has(id)).concat(q.ids.filter(id => !dn.has(id))).slice(0, Math.max(n, q.ids.filter(id => dn.has(id)).length)); LS.set('reviewDay', q); }
+  if (q && q.day === today() && q.ids.length > n){ const dn = new Set(S.reviews.filter(r => r.day === today() && r.mode !== 'random').map(r => r.clozeId)); q.ids = q.ids.filter(id => dn.has(id)).concat(q.ids.filter(id => !dn.has(id))).slice(0, Math.max(n, q.ids.filter(id => dn.has(id)).length)); LS.set('reviewDay', q); }
   toast('已设为每天 ' + n + ' 道'); render();
 }
 // 卡片列表页
@@ -167,7 +167,7 @@ function kbMore(){
   box.addEventListener('click', async e => { const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k; closeSheet(); await new Promise(r => setTimeout(r, 60));
     if (k === 'pr') kbPrompts(); if (k === 'stats') kbStats(); if (k === 'subj') subjManage(); if (k === 'tags') tagManage(); if (k === 'src') srcList();
     if (k === 'ai') aiExport({type:'knowledge'});
-    if (k === 'lim'){ const v = await promptBox('每天复习题数', '题目过多时会顺延到之后，逾期题优先', String(reviewLimit())); if (v !== null){ const n = parseInt(v); if (!(n > 0 && n <= 200)) return toast('请输入 1 到 200 之间的数字', true); LS.set('reviewLimit', n); const q = LS.get('reviewDay', null); if (q && q.day === today() && q.ids.length > n){ const dn = new Set(S.reviews.filter(r => r.day === today()).map(r => r.clozeId)); q.ids = q.ids.filter(id => dn.has(id)).concat(q.ids.filter(id => !dn.has(id))).slice(0, Math.max(n, q.ids.filter(id => dn.has(id)).length)); LS.set('reviewDay', q); } toast('已设为每天 ' + n + ' 道'); render(); } }
+    if (k === 'lim'){ const v = await promptBox('每天复习题数', '题目过多时会顺延到之后，逾期题优先', String(reviewLimit())); if (v !== null){ const n = parseInt(v); if (!(n > 0 && n <= 200)) return toast('请输入 1 到 200 之间的数字', true); LS.set('reviewLimit', n); const q = LS.get('reviewDay', null); if (q && q.day === today() && q.ids.length > n){ const dn = new Set(S.reviews.filter(r => r.day === today() && r.mode !== 'random').map(r => r.clozeId)); q.ids = q.ids.filter(id => dn.has(id)).concat(q.ids.filter(id => !dn.has(id))).slice(0, Math.max(n, q.ids.filter(id => dn.has(id)).length)); LS.set('reviewDay', q); } toast('已设为每天 ' + n + ' 道'); render(); } }
   });
 }
 function kbStats(g){
@@ -353,6 +353,55 @@ function clozeEdit(cardId, zid){
 }
 function newCloze(cardId){ return {id: uid('cz'), cardId, stage: 0, next: addDays(today(), INTERVALS[0]), firstAt: nowISO(), count: 0, createdAt: nowISO()}; }
 
+/* ---------- 随机测试 ---------- */
+// 从当前范围（总知识库或某个目标）随机抽题；只记录结果，不改复习安排
+function randomPool(g, range){
+  let cs = liveCards().filter(c => !g || (c.goalIds||[]).includes(g));
+  if (range.startsWith('s:')) cs = cs.filter(c => (c.subjectIds||[]).includes(range.slice(2)));
+  if (range.startsWith('t:')) cs = cs.filter(c => (c.tags||[]).includes(range.slice(2)));
+  const ok = new Set(cs.map(c => c.id));
+  let zs = S.clozes.filter(z => ok.has(z.cardId));
+  if (range === 'weak') zs = zs.filter(z => { const c = byId('cards', z.cardId) || {}; return z.lastResult === 'wrong' || c.mastery === 'weak' || (c.tags||[]).includes('易错'); });
+  return zs;
+}
+function randomTest(g){
+  g = g || '';
+  const cs = liveCards().filter(c => !g || (c.goalIds||[]).includes(g));
+  if (!randomPool(g, 'all').length) return toast('这里还没有挖空题，先添加或导入知识卡片', true);
+  const subs = S.subjects.filter(sj => cs.some(c => (c.subjectIds||[]).includes(sj.id)));
+  const tags = [...new Set([].concat(...cs.map(c => c.tags||[])))];
+  const goal = g && byId('goals', g);
+  const box = sheet('<h3>🎲 随机测试</h3><div class="small muted">' + (goal ? '从「' + esc(goal.name) + '」的知识里抽题。' : '从整个知识库里抽题。') + '只当自测，不会改变复习安排。</div>'
+    + '<label class="f">抽多少题</label><select class="i" name="n"><option value="5">5 题</option><option value="10" selected>10 题</option><option value="20">20 题</option><option value="0">全部</option></select>'
+    + '<label class="f">范围</label><select class="i" name="range"><option value="all">全部</option><option value="weak">只抽易错（答错过、待巩固、标了易错）</option>'
+    + (subs.length ? '<optgroup label="科目">' + subs.map(sj => '<option value="s:' + sj.id + '">' + esc(sj.name) + '</option>').join('') + '</optgroup>' : '')
+    + (tags.length ? '<optgroup label="标签">' + tags.map(t => '<option value="t:' + esc(t) + '">' + esc(t) + '</option>').join('') + '</optgroup>' : '') + '</select>'
+    + '<div class="small muted" id="rcount" style="margin-top:6px"></div><div class="btns"><button class="btn grow" data-x>取消</button><button class="btn primary grow" data-ok>开始</button></div>');
+  const cnt = () => { const k = randomPool(g, $('[name=range]', box).value).length; $('#rcount', box).textContent = '这个范围共有 ' + k + ' 道题' + (k ? '，一轮里不会重复。' : '。'); };
+  $('[name=range]', box).onchange = cnt; cnt();
+  $('[data-x]', box).onclick = () => closeSheet();
+  $('[data-ok]', box).onclick = () => {
+    const pool = randomPool(g, $('[name=range]', box).value).map(z => z.id);
+    if (!pool.length) return toast('这个范围没有题目，换一个试试', true);
+    for (let i = pool.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+    const n = +$('[name=n]', box).value; closeSheet();
+    setTimeout(() => practiceStart(n ? pool.slice(0, n) : pool, 'random'), 60);
+  };
+}
+function randomEnd(){
+  const r = PR.res, n = r.right + r.wrong, wrong = [...new Set(PR.wrong)]; PR = null;
+  const tm = addDays(today(), 1);
+  const add = wrong.filter(id => { const z = byId('clozes', id); return z && !(z.next && z.next <= tm); });
+  const box = sheet('<h3>随机测试完成</h3><div class="stats" style="margin:10px 0"><div class="stat"><small>答对</small><b>' + r.right + '</b></div><div class="stat"><small>答错 / 不会</small><b>' + r.wrong + '</b></div><div class="stat"><small>跳过</small><b>' + r.skip + '</b></div></div>'
+    + (n ? '<div class="small">正确率 ' + Math.round(r.right / n * 100) + '%。</div>' : '')
+    + (wrong.length ? '<div class="group-h">错题</div>' + wrong.map(id => { const z = byId('clozes', id) || {}; const c = byId('cards', z.cardId) || {}; return '<div class="item"><div class="grow"><div class="m">' + esc(c.title||'') + '</div><div class="t small">' + esc(z.question||'') + '</div><div class="small">答案：<b>' + esc((z.answers||[]).join(' / ')) + '</b></div></div></div>'; }).join('') : (n ? '<div class="small muted" style="margin-top:6px">全部答对，没有错题 🌱</div>' : ''))
+    + '<div class="btns" style="flex-direction:column">' + (add.length ? '<button class="btn primary block" data-add>把 ' + add.length + ' 道错题加到明天复习</button>' : (wrong.length ? '<div class="small muted">这些错题明天之前本来就会复习。</div>' : '')) + '<button class="btn block" data-x>好的</button></div>');
+  $('[data-x]', box).onclick = () => closeSheet();
+  const b = $('[data-add]', box);
+  if (b) b.onclick = () => { closeSheet(); act(() => commit(add.map(id => ['clozes', Object.assign({}, byId('clozes', id), {next: tm})]).concat([ev('kb', '随机测试错题 ' + add.length + ' 道加入明天复习')])), '已加入明天复习'); };
+  render();
+}
+
 /* ---------- 练习 ---------- */
 let PR = null;
 function reviewStart(g){
@@ -361,13 +410,13 @@ function reviewStart(g){
   if (!ids.length) return toast(q.ids.length ? '今天的复习已经完成了' : '今日无需复习');
   practiceStart(ids, 'daily');
 }
-function practiceStart(ids, mode){ PR = {ids: ids.slice(), i: 0, mode, res: {right:0, wrong:0, skip:0}}; practiceShow(); }
+function practiceStart(ids, mode){ PR = {ids: ids.slice(), i: 0, mode, res: {right:0, wrong:0, skip:0}, wrong: []}; practiceShow(); }
 function practiceShow(){
   if (!PR || PR.i >= PR.ids.length) return practiceEnd();
   const z = byId('clozes', PR.ids[PR.i]); if (!z){ PR.i++; return practiceShow(); }
   const c = byId('cards', z.cardId) || {};
-  const rc = LS.get('readCard', {}); const read = rc[c.id] === today() || rc._all === today();
-  const head = '<div class="row small muted"><span class="grow">' + (PR.mode === 'daily' ? '今日复习' : '练习') + ' · ' + (PR.i+1) + ' / ' + PR.ids.length + '</span><span>第 ' + ((z.stage||0)+1) + ' 阶段</span></div>' + bar(PR.i / PR.ids.length * 100);
+  const rc = LS.get('readCard', {}); const read = PR.mode === 'random' || rc[c.id] === today() || rc._all === today();
+  const head = '<div class="row small muted"><span class="grow">' + ({daily:'今日复习', random:'随机测试'}[PR.mode] || '练习') + ' · ' + (PR.i+1) + ' / ' + PR.ids.length + '</span><span>' + (PR.mode === 'random' ? '不影响复习安排' : '第 ' + ((z.stage||0)+1) + ' 阶段') + '</span></div>' + bar(PR.i / PR.ids.length * 100);
   if (!read){
     // 先阅读知识卡片
     const box = sheet(head + '<h3 style="margin-top:12px">先读一遍：' + esc(c.title) + '</h3><div class="card" style="box-shadow:none;white-space:pre-wrap">' + esc(c.core) + '</div>' + (c.keyPoints ? '<div class="small"><b>重点：</b>' + esc(c.keyPoints) + '</div>' : '') + (c.pitfalls ? '<div class="small"><b>易错：</b>' + esc(c.pitfalls) + '</div>' : '') + '<div class="btns"><button class="btn primary block" data-go>读完了，开始答题</button></div><div class="btns"><button class="btn ghost" data-skipread>今天不再先显示卡片</button></div>');
@@ -392,14 +441,14 @@ function practiceShow(){
       + '<dl class="kv"><dt>你的答案</dt><dd>' + (ans ? esc(ans) : '—') + '</dd><dt>正确答案</dt><dd><b>' + esc((z.answers||[]).join(' / ')) + '</b></dd>' + (z.explanation ? '<dt>解析</dt><dd>' + esc(z.explanation) + '</dd>' : '') + '</dl>'
       + '<details style="margin-top:8px"><summary class="small muted" style="cursor:pointer">查看原始知识卡片</summary><div class="small" style="white-space:pre-wrap;margin-top:4px">' + esc(c.core) + '</div></details>';
     $('#pbtn', box).innerHTML = auto ? '<button class="btn grow" data-r="wrong">其实不确定，算错</button><button class="btn primary grow" data-r="right">下一题</button>' : k === 'dunno' ? '<button class="btn primary block" data-r="wrong">记住了，下一题</button>' : '<button class="btn grow danger" data-r="wrong">算答错</button><button class="btn primary grow" data-r="right">算答对</button>';
-    $('#pbtn', box).onclick = ev2 => { const r = ev2.target.dataset.r; if (!r) return; closeSheet(); practiceRecord(z, r, ans, auto ? 'auto' : 'user').then(() => { PR.res[r]++; PR.i++; setTimeout(practiceShow, 60); }); };
+    $('#pbtn', box).onclick = ev2 => { const r = ev2.target.dataset.r; if (!r) return; closeSheet(); practiceRecord(z, r, ans, auto ? 'auto' : 'user').then(() => { PR.res[r]++; if (r === 'wrong') PR.wrong.push(z.id); PR.i++; setTimeout(practiceShow, 60); }); };
   });
 }
 // 答对进入下一阶段；答错 1 天后重新复习（回到第 1 阶段）；跳过不改变安排
 async function practiceRecord(z, result, answer, judge){
   const c = byId('cards', z.cardId) || {};
   const log = ['reviews', {id: uid('rv'), clozeId: z.id, cardId: z.cardId, day: today(), at: nowISO(), result, answer, judge: judge||'', stageBefore: z.stage||0, mode: PR ? PR.mode : ''}];
-  if (result === 'skip') return act(() => commit([log]));
+  if (result === 'skip' || (PR && PR.mode === 'random')) return act(() => commit([log])); // 随机测试只记录，不改复习安排
   let stage = z.stage||0, next;
   if (result === 'right'){ stage = Math.min(stage + 1, INTERVALS.length - 1); next = addDays(today(), INTERVALS[stage]); }
   else { stage = 0; next = addDays(today(), 1); }
@@ -407,6 +456,7 @@ async function practiceRecord(z, result, answer, judge){
   return act(() => commit(items));
 }
 function practiceEnd(){
+  if (PR.mode === 'random') return randomEnd();
   const r = PR.res, n = r.right + r.wrong; const mode = PR.mode; PR = null;
   const q = reviewQueue();
   sheet('<h3>' + (mode === 'daily' ? '今天的复习完成了 🌱' : '练习完成') + '</h3><div class="stats" style="margin:10px 0"><div class="stat"><small>答对</small><b>' + r.right + '</b></div><div class="stat"><small>答错 / 不会</small><b>' + r.wrong + '</b></div><div class="stat"><small>跳过</small><b>' + r.skip + '</b></div></div>' + (n ? '<div class="small">正确率 ' + Math.round(r.right / n * 100) + '%。答错的题会在明天再出现。</div>' : '') + (mode === 'daily' && q.skipped.length ? '<div class="small muted">跳过的 ' + q.skipped.length + ' 道题保留原来的安排，今天还可以再做。</div>' : '') + '<div class="btns"><button class="btn primary block" onclick="closeSheet()">好的</button></div>');
@@ -489,7 +539,7 @@ function learnToKB(taskId){
 function gKnowV2(g){
   const cs = S.cards.filter(c => !c.archived && (c.goalIds||[]).includes(g.id));
   const st = {}; cs.forEach(c => st[c.mastery||'new'] = (st[c.mastery||'new']||0) + 1);
-  let h = '<div class="card"><div class="row"><h4 class="grow">知识与资料</h4><button class="btn sm" onclick="location.hash=\'#/kb?g=' + g.id + '\'">在知识库查看</button></div><div class="small muted">' + cs.length + ' 张卡片 · 已掌握 ' + (st.mastered||0) + ' · 待巩固 ' + (st.weak||0) + '</div></div>';
+  let h = '<div class="card"><div class="row"><h4 class="grow">知识与资料</h4><button class="btn sm" onclick="location.hash=\'#/kb?g=' + g.id + '\'">在知识库查看</button></div><div class="small muted">' + cs.length + ' 张卡片 · 已掌握 ' + (st.mastered||0) + ' · 待巩固 ' + (st.weak||0) + '</div>' + (cs.length ? '<div class="btns"><button class="btn primary block" onclick="randomTest(\'' + g.id + '\')">🎲 随机测试</button></div>' : '') + '</div>';
   h += cs.length ? cs.slice(0, 20).map(cardRow).join('') + (cs.length > 20 ? '<div class="small muted">还有 ' + (cs.length - 20) + ' 张，去知识库查看。</div>' : '') : '<div class="card"><div class="empty">还没有和这个目标关联的知识卡片。</div></div>';
   h += '<div class="btns"><button class="btn primary grow" onclick="cardEdit(null, {goalIds:[\'' + g.id + '\']})">＋ 新建卡片</button><button class="btn grow" onclick="kbImport(\'\', {goalId:\'' + g.id + '\', after: () => render()})">📥 导入 JSON</button></div>';
   const ts = S.tasks.filter(t => t.goalId === g.id && t.learnState && t.learnState !== 'imported');
