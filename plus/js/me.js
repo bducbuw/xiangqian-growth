@@ -5,7 +5,7 @@ function viewMe(){
   const persisted = LS.get('persisted', null);
   let h = '<div class="topbar"><h1>我的</h1></div>';
   h += '<div class="card"><div class="row"><div style="width:52px;height:52px;border-radius:18px;background:var(--leaf);display:grid;place-items:center;font-size:24px">🌱</div><div class="grow"><h4>' + esc(pf.name || '还没有设置名字') + '</h4><div class="small muted">' + esc(pf.motto || '写一句给自己的话') + '</div></div><button class="btn sm" onclick="profileEdit()">编辑</button></div>'
-    + '<div class="stats" style="margin:12px 0 0"><div class="stat" style="box-shadow:none;background:var(--leaf2)"><small>进行中目标</small><b>' + activeGoals().length + '</b></div><div class="stat" style="box-shadow:none;background:var(--leaf2)"><small>累计完成任务</small><b>' + S.tasks.filter(t => t.status === 'done').length + '</b></div><div class="stat" style="box-shadow:none;background:var(--leaf2)"><small>记录天数</small><b>' + new Set(S.events.map(e => e.at.slice(0,10))).size + '</b></div></div></div>';
+    + meProgress() + '</div>';
   h += '<div class="card"><h4>数据状态</h4><dl class="kv"><dt>最近手动备份</dt><dd>' + (lastExport ? fmtT(lastExport) : '<span style="color:var(--warn)">还没有导出过</span>') + '</dd><dt>最近自动备份</dt><dd>' + (lastAuto ? fmtT(lastAuto) : '暂无') + '</dd><dt>待审核 AI 结果</dt><dd>' + S.collabs.filter(c => c.state === 'review').length + ' 个</dd><dt>存储方式</dt><dd>保存在本机浏览器' + (persisted === true ? '（已申请长期保存）' : persisted === false ? '（浏览器未允许长期保存）' : '') + '</dd></dl><div class="btns"><button class="btn primary grow" onclick="location.hash=\'#/backup\'">数据备份与恢复</button></div></div>';
   const items = [['🎁','奖励屋','#/reward'],['📚','知识库','#/kb'],['🎨','外观与皮肤','#/reward?t=skins'],['🤖','AI 协作中心','#/ai'],['📘','使用说明','about:help'],['🔄','检查更新（当前 ' + APP_VER + '）','about:upd'],['ℹ️','关于 Growth','about:about']];
   h += '<div class="card">' + items.map(([ic,l,go]) => '<div class="item" style="cursor:pointer" onclick="meGo(\'' + go + '\')"><span style="font-size:18px">' + ic + '</span><div class="grow t">' + l + '</div><span class="muted small">' + (go.startsWith('soon:') ? '即将开放' : '›') + '</span></div>').join('') + '</div>';
@@ -87,4 +87,13 @@ function confirmRestore(data, label){
       toast('恢复成功：' + snapCount(S)); location.hash = '#/home'; render();
     } catch(e){ toast('恢复失败：' + e.message + '。当前数据已在恢复前保存，可在自动备份列表里回滚', true); await loadAll(); render(); }
   };
+}
+
+function meProgress(){
+  const gs = activeGoals(), ps = gs.map(g => goalProgress(g.id));
+  const tot = gs.length ? Math.round(ps.reduce((a,b) => a + b, 0) / gs.length) : 0;
+  const done = S.tasks.filter(t => t.status === 'done').length, days = new Set(S.events.map(e => e.at.slice(0,10))).size;
+  let h = '<div style="margin-top:14px;padding:14px;border-radius:16px;background:var(--leaf2)"><div class="row" style="align-items:baseline"><b class="grow">总进度</b><b style="font-size:26px;color:var(--forest)">' + tot + '%</b></div><div class="bar" style="height:12px;margin-top:6px;background:#fff"><i style="width:' + tot + '%"></i></div><div class="small muted" style="margin-top:6px">' + gs.length + ' 个进行中目标的平均进度</div></div>';
+  h += gs.map((g, i) => '<div style="margin-top:12px;cursor:pointer" onclick="location.hash=\'#/goal/' + g.id + '\'"><div class="row small"><span class="grow">' + esc(g.name) + '</span><b>' + ps[i] + '%</b></div><div class="bar" style="height:6px;margin-top:4px"><i style="width:' + ps[i] + '%"></i></div></div>').join('');
+  return h + '<div class="small muted" style="margin-top:14px;text-align:center">累计完成 ' + done + ' 个任务 · 已记录 ' + days + ' 天</div>';
 }
