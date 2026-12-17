@@ -55,7 +55,7 @@ function viewKB(q){
   const st = {};
   liveCards().forEach(c => st[c.mastery||'new'] = (st[c.mastery||'new']||0) + 1);
   const rq = reviewQueue();
-  let h = '<div class="topbar"><button class="iconbtn" onclick="location.hash=\'#/me\'">‹</button><h1>知识库</h1><button class="iconbtn" onclick="kbMore()">⋯</button></div>';
+  let h = '<div class="topbar"><h1>知识库</h1><button class="iconbtn" onclick="kbMore()">⋯</button></div>';
   h += '<input class="i" id="kbq" placeholder="搜索知识点名称、关键词、标签" value="' + esc(KBF.q) + '" oninput="KBF.q=this.value;kbList()">';
   h += '<div class="stats" style="margin:12px 0"><button class="stat" onclick="kbStats()"><small>知识卡片</small><b>' + liveCards().length + '</b><span>已掌握 ' + (st.mastered||0) + '</span></button><button class="stat" onclick="KBF.st=\'weak\';render()"><small>待巩固</small><b>' + (st.weak||0) + '</b><span>张</span></button><button class="stat" onclick="reviewStart()"><small>今日复习</small><b>' + (rq.ids.length ? rq.done.length + '/' + rq.ids.length : '—') + '</b><span>' + (rq.ids.length ? '道题' : '今日无需复习') + '</span></button></div>';
   h += '<div class="tabs"><button class="' + (!KBF.subj ? 'on' : '') + '" onclick="KBF.subj=\'\';render()">全部</button>' + S.subjects.slice().sort((a,b) => (a.order||0) - (b.order||0)).map(s => '<button class="' + (KBF.subj === s.id ? 'on' : '') + '" onclick="KBF.subj=\'' + s.id + '\';render()">' + esc(s.name) + '</button>').join('') + '<button onclick="subjManage()">＋ 分类</button></div>';
