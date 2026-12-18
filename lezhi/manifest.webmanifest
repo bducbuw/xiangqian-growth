@@ -7,8 +7,8 @@
   "id": "./?app=lezhi",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#FBF7EF",
-  "theme_color": "#FBF7EF",
+  "background_color": "#FFFFFF",
+  "theme_color": "#FFFFFF",
   "lang": "zh-CN",
   "icons": [
     {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png"},

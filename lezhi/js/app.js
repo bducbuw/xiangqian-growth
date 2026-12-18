@@ -1,5 +1,5 @@
 /* 乐知 V1.0 · 主程序（阶段 0 设备检测 + 阶段 1 首页） */
-const APP_VER = '0.2';
+const APP_VER = '0.3';
 const view = document.getElementById('view');
 
 /* ---------- 通用 ---------- */
@@ -31,22 +31,22 @@ const ICON = {
 };
 
 /* ---------- 路由 ---------- */
-const ROUTES = { home: renderHome, courses: renderCourses, songs: renderSongs, me: renderMe, check: renderCheck, ai: renderAI, piano: renderSoon('弹唱空间', '虚拟钢琴、和弦与节拍器', '阶段 5', 'piano', 'cham'), practice: renderSoon('随心练习', '听音、标准音模唱、节奏、钢琴自由探索', '阶段 4', 'practice', 'brown') };
-const TAB_OF = { home: 'home', courses: 'courses', songs: 'songs', me: 'me', check: 'me', ai: 'home', piano: 'home', practice: 'home' };
-const TITLE_OF = { home: '乐知', courses: '基础课', songs: '我的歌曲', me: '我的', check: '设备检测', ai: 'AI 乐知', piano: '弹唱空间', practice: '随心练习' };
+const ROUTES = { home: renderHome, courses: renderCourses, songs: renderSongs, song: renderSongDetail, 'song-edit': renderSongEdit, me: renderMe, check: renderCheck, ai: renderAI, piano: renderSoon('弹唱空间', '虚拟钢琴、和弦与节拍器', '阶段 5', 'piano', 'cham'), practice: renderSoon('随心练习', '听音、标准音模唱、节奏、钢琴自由探索', '阶段 4', 'practice', 'brown') };
+const TAB_OF = { home: 'home', courses: 'courses', songs: 'songs', song: 'songs', 'song-edit': 'songs', me: 'me', check: 'me', ai: 'home', piano: 'home', practice: 'home' };
+const TITLE_OF = { home: '乐知', courses: '基础课', songs: '我的歌曲', song: '歌曲详情', 'song-edit': '歌曲资料', me: '我的', check: '设备检测', ai: 'AI 乐知', piano: '弹唱空间', practice: '随心练习' };
 let current = null;
 function route() {
-  const name = (location.hash.replace(/^#\//, '').split('/')[0]) || 'home';
+  const name = parseHash().name;
   const fn = ROUTES[name] || renderHome;
   if (current === 'check' && name !== 'check') Check.leave();
   current = name;
   document.querySelectorAll('.tabbar a').forEach(a => a.classList.toggle('on', a.dataset.tab === (TAB_OF[name] || 'home')));
   const isTab = ['home', 'courses', 'songs', 'me'].includes(name);
   const tt = document.getElementById('topTitle');
-  tt.innerHTML = isTab ? esc(TITLE_OF[name] || '乐知') : `<button class="back-btn" onclick="history.length>1?history.back():location.hash='#/home'">‹ ${esc(TITLE_OF[name] || '')}</button>`;
+  tt.innerHTML = isTab ? esc(TITLE_OF[name] || '乐知') : `<button class="back-btn" onclick="history.length>1?history.back():location.hash='#/songs'">‹ ${esc(TITLE_OF[name] || '')}</button>`;
   tt.classList.toggle('brand', isTab);
   document.getElementById('aiBtn').hidden = name === 'ai';
-  closeSheet();
+  closeSheet(); Sound.stopAll(); freeURLs();
   view.innerHTML = '';
   window.scrollTo(0, 0);
   fn(view);
@@ -80,10 +80,7 @@ async function renderHome(v) {
 
     <div class="sec-title"><h2>给你的小建议</h2></div>
     <section>${recoCard(last)}</section>`;
-  document.getElementById('addSongBtn').onclick = () => openSheet(`
-    <h3>添加并学习新歌</h3>
-    <p>下一步（阶段 2）会在这里完成：填写歌名和歌手、粘贴歌曲链接，或上传你有权使用的音频、歌词和乐谱。</p>
-    <button class="btn btn-primary btn-block" data-close>知道了</button>`);
+  document.getElementById('addSongBtn').onclick = () => { location.hash = '#/song-edit/new'; };
   const cb = document.getElementById('continueGo');
   if (cb) cb.onclick = () => { if (last && last.route) location.hash = last.route; else toast('这项内容会在后续阶段开放'); };
   const startCourse = document.getElementById('startFirst');
@@ -160,10 +157,6 @@ function renderCourses(v) {
   v.innerHTML = `<div class="hello"><h1>基础课程</h1><p>想学哪章点哪章，不计分、不排名。</p></div>
     <div class="list">${ch.map((c, i) => `<div class="row"><span class="ic olive" style="flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-weight:700;color:var(--olive-d)">${i + 1}</span><div class="grow"><div class="t">${c}</div><div class="d">课程内容在阶段 4 制作</div></div></div>`).join('')}</div>`;
 }
-function renderSongs(v) {
-  v.innerHTML = `<div class="hello"><h1>我的歌曲</h1><p>全部 · 正在学习 · 已学过 · 收藏</p></div>
-    <div class="empty"><b>还没有歌曲</b>添加歌曲、歌曲列表和歌曲详情会在阶段 2 完成。</div>`;
-}
 function renderAI(v) {
   v.innerHTML = soonHTML('AI 乐知', '歌曲资料分析 · 学习方案生成 · 唱歌问题解答<br>（复制提示词给外部 AI，再导入它返回的 JSON）', '阶段 6', 'ai', 'ink');
 }
@@ -235,14 +228,17 @@ function makeToneWav(sec = 3) {
 }
 async function loadDemo() {
   const now = Date.now();
-  LS.set('lastLearn', { type: 'song', id: 'demo_song', title: '月亮代表我的心', sub: '逐句学习 · 第 2 段第 3 句', line: '你问我爱你有多深，我爱你有几分', route: '#/songs', at: new Date(now - 3600e3).toISOString(), demo: true });
+  await DB.put('songs', { id: 'demo_song', demo: true, title: '月亮代表我的心', artist: '邓丽君', version: '原版', key: 'E', link: '', status: 'practicing', fav: true, sheetFileIds: [], difficulties: [{ id: 'demo_d1', text: '副歌「我的情也真」气息不够', done: false, createdAt: nowISO() }],
+    lyrics: '你问我爱你有多深\n我爱你有几分\n我的情也真\n我的爱也真\n月亮代表我的心\n\n你问我爱你有多深\n我爱你有几分\n我的情不移\n我的爱不变\n月亮代表我的心', chords: '', createdAt: nowISO(), updatedAt: nowISO() });
+  LS.set('lastLearn', { type: 'song', id: 'demo_song', title: '月亮代表我的心', sub: '逐句学习 · 第 2 段第 3 句', line: '你问我爱你有多深，我爱你有几分', route: '#/song/demo_song', at: new Date(now - 3600e3).toISOString(), demo: true });
   const items = [['第 3 句 · 第二遍', 0.4], ['副歌 · 跟钢琴', 26], ['第 1 段完整', 50]];
-  for (let i = 0; i < items.length; i++) await DB.put('works', { id: 'demo_work_' + i, demo: true, title: items[i][0], songTitle: '月亮代表我的心', dur: 3, blob: makeToneWav(3), createdAt: new Date(now - items[i][1] * 3600e3).toISOString() });
+  for (let i = 0; i < items.length; i++) await DB.put('works', { id: 'demo_work_' + i, demo: true, songId: 'demo_song', title: items[i][0], songTitle: '月亮代表我的心', dur: 3, blob: makeToneWav(3), createdAt: new Date(now - items[i][1] * 3600e3).toISOString() });
   toast('示例数据已载入'); location.hash = '#/home';
 }
 async function clearDemo() {
   const l = LS.get('lastLearn'); if (l && l.demo) LS.del('lastLearn');
   const ws = await DB.all('works'); for (const w of ws) if (w.demo) await DB.del('works', w.id);
+  await DB.del('songs', 'demo_song'); await DB.del('trash', 'trash_demo_song');
   toast('示例数据已清除');
 }
 
