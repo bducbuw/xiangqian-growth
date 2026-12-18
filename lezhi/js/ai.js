@@ -126,7 +126,7 @@ function parseAIJSON(raw) {
     try { obj = JSON.parse(t.replace(/,\s*([}\]])/g, '$1')); } catch (e2) { throw new Error('格式不完整，可能复制少了一部分。可以让 AI「只输出完整的 JSON」再试'); }
   }
   if (!obj || typeof obj !== 'object') throw new Error('内容不是 JSON 对象');
-  if (!AI_TASKS[obj.lezhi]) throw new Error('这不是乐知需要的结果（缺少 lezhi 字段）');
+  if (!AI_TASKS[obj.lezhi] && obj.lezhi !== 'lyrics' && obj.lezhi !== 'chords') throw new Error('这不是乐知需要的结果（缺少 lezhi 字段）');
   return obj;
 }
 const arr = x => Array.isArray(x) ? x : [];
@@ -345,6 +345,7 @@ async function renderAIImport(v) {
   $('pasteBtn').onclick = async () => { try { $('paste').value = await navigator.clipboard.readText(); } catch (e) { toast('无法读取剪贴板，请长按输入框手动粘贴'); } };
   $('checkBtn').onclick = async () => {
     let obj; try { obj = parseAIJSON($('paste').value); } catch (e) { $('msg').innerHTML = `<div class="card"><b style="color:var(--danger)">没能读懂这段内容</b><p class="muted" style="margin:6px 0 0">${esc(e.message)}</p></div>`; return; }
+    if (obj.lezhi === 'lyrics' || obj.lezhi === 'chords') { const w = obj.lezhi === 'lyrics' ? '歌词' : '和弦'; $('msg').innerHTML = `<div class="card"><b>这是${w}结果</b><p class="muted" style="margin:6px 0 0">请到歌曲的「编辑」页，在${w}下面点「粘贴 AI 整理的${w}」导入。</p></div>`; return; }
     const r = obj.request_id ? await AIRec.get(String(obj.request_id)) : null;
     if (!r) { $('msg').innerHTML = `<div class="card"><b style="color:var(--danger)">找不到对应的提问</b><p class="muted" style="margin:6px 0 0">结果里的编号「${esc(str(obj.request_id) || '无')}」在记录里没有。可能那条记录被删了，或者 AI 改了编号。请到对应的记录里粘贴，或重新生成提示词。</p></div>`; return; }
     if (r.status === 'imported') { $('msg').innerHTML = `<div class="card"><b>这次的结果已经导入过了</b><a class="btn btn-ghost btn-block" style="margin-top:10px" href="#/ai-rec/${r.id}">查看记录</a></div>`; return; }
@@ -460,4 +461,58 @@ async function buildDataSummary(songId, days) {
   if (free.length) out.其他练习 = { 次数: free.length, 分钟: Math.round(free.reduce((a, r) => a + (r.seconds || 0), 0) / 60) };
   if (!recs.length) out.说明 = '练习计时功能还在开发，目前没有练习时长记录，请只根据状态、难点和笔记总结';
   return out;
+}
+
+/* 歌词提取提示词：用户可同时发给 AI 歌词截图/网页文字，AI 提取并按乐知格式输出 */
+function buildLyricsPrompt(info) {
+  const song = { 歌名: info.title || '（未填）', 歌手: info.artist || '（未填）', 版本: info.version || '（未填）' };
+  const schema = {
+    lezhi: 'lyrics', v: 1, found: true,
+    title: '歌名', artist: '歌手',
+    source: '歌词来自哪里：用户提供的图片/文字，或你已知的公开歌词',
+    sections: [{ name: '段落名，如 主歌1 / 副歌 / 桥段', lines: ['一行一句歌词'] }],
+    uncertain_lines: ['你不确定是否准确的句子，原样照抄'],
+    note: '其他说明，没有就写空字符串'
+  };
+  return [
+    '【任务】请帮我整理下面这首歌的歌词，输出给「乐知」唱歌学习 App 导入。',
+    '',
+    '【歌曲】', JSON.stringify(song, null, 2), '',
+    '【规则】',
+    '1. 如果我在这条消息里附带了歌词截图、图片或文字，请只从我给的内容里提取歌词，逐字照录，不要改写。',
+    '2. 如果我没有附带歌词，只有在你确定知道这首歌完整、准确的歌词时才输出；不确定就把 found 设为 false，sections 留空数组，不要编造或凭印象补写。',
+    '3. 每行一句，按演唱时的自然断句分行；按主歌、副歌、桥段等分段；重复演唱的段落照实写出，不要写「重复副歌」这类省略说明。',
+    '4. 去掉作词作曲、演唱者、时间标记 [00:12]、广告、网址等非歌词内容；不要标拼音和注释。',
+    '5. 拿不准的句子原样写进 uncertain_lines。',
+    '6. 只输出一个 JSON 对象，不要任何解释文字，不要 Markdown，不要代码块。',
+    '',
+    '【输出格式】', JSON.stringify(schema, null, 2)
+  ].join('\n');
+}
+
+function buildChordsPrompt(info) {
+  const song = { 歌名: info.title || '（未填）', 歌手: info.artist || '（未填）', 版本: info.version || '（未填）', 用户确认的调性: info.key && info.key !== '不确定' ? info.key : '未确认' };
+  if (info.lyrics) song.已有歌词 = info.lyrics;
+  const schema = {
+    lezhi: 'chords', v: 1, found: true,
+    title: '歌名', key: '和弦谱的调，如 C；不知道写空字符串', capo: '变调夹几品，没有写空字符串',
+    source: '和弦来自哪里：用户提供的和弦谱/吉他谱，或你已知的公开和弦谱',
+    sections: [{ name: '段落名，如 前奏 / 主歌1 / 副歌', progression: '这一段的和弦进行，如 C Am F G', lines: [{ lyric: '对应的歌词句子，前奏间奏写空字符串', chords: '这一句上的和弦，按顺序用空格分开，如 C Am' }] }],
+    uncertain: ['你不确定的和弦或段落'],
+    note: '其他说明，没有就写空字符串'
+  };
+  return [
+    '【任务】请帮我整理下面这首歌的和弦，输出给「乐知」唱歌学习 App 导入，用于弹唱练习。',
+    '',
+    '【歌曲】', JSON.stringify(song, null, 2), '',
+    '【规则】',
+    '1. 如果我在这条消息里附带了和弦谱、吉他谱、钢琴谱截图或文字，请只从我给的内容里提取和弦，照原样记录，不要改编或简化。',
+    '2. 如果我没有附带和弦谱，只有在你确定知道这首歌常见的公开和弦谱时才输出；不确定就把 found 设为 false，sections 留空数组，不要凭感觉编和弦。',
+    '3. 和弦用标准写法（C、Am、G7、F/G、Bm7-5 等），按段落整理；每一段写和弦进行，能对应到歌词句子的就逐句写出。',
+    '4. 写清楚这份和弦谱是什么调、有没有变调夹，不要自行移调。',
+    '5. 拿不准的和弦或段落写进 uncertain。',
+    '6. 只输出一个 JSON 对象，不要任何解释文字，不要 Markdown，不要代码块。',
+    '',
+    '【输出格式】', JSON.stringify(schema, null, 2)
+  ].join('\n');
 }

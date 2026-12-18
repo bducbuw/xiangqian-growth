@@ -102,9 +102,19 @@ async function renderSongEdit(v) {
     <div class="field" id="lyricsField"><label>歌词<small>一行一句，空一行分段</small></label>
       <textarea id="fLyrics" placeholder="把歌词粘贴到这里">${esc(s.lyrics || '')}</textarea>
       <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><label class="mini-btn" style="display:grid;place-items:center">从 txt / lrc 文件导入<input type="file" id="fLyricsFile" accept=".txt,.lrc,text/plain" style="display:none"></label>
-        <button class="mini-btn" id="tidyBtn">整理格式</button></div></div>
+        <button class="mini-btn" id="tidyBtn">整理格式</button></div>
+      <div class="card" style="margin-top:10px;padding:14px;background:#FBFAFE">
+        <b style="font-size:.95rem">让 AI 帮你整理歌词</b>
+        <p class="muted" style="margin:4px 0 10px">复制提示词发给 AI（可以连同歌词截图或网页上复制的歌词一起发），再把 AI 的回答粘贴回来。</p>
+        <div class="btn-row" style="margin-top:0"><button class="btn btn-soft" id="lyrPrompt">复制提示词</button><button class="btn btn-ghost" id="lyrPaste">粘贴 AI 整理的歌词</button></div>
+      </div></div>
 
-    <div class="field" id="chordsField"><label>和弦<small>选填，例如 C  Am  F  G</small></label><textarea id="fChords" style="min-height:96px" placeholder="可以按段落写和弦进行">${esc(s.chords || '')}</textarea></div>
+    <div class="field" id="chordsField"><label>和弦<small>选填，例如 C  Am  F  G</small></label><textarea id="fChords" style="min-height:96px" placeholder="可以按段落写和弦进行">${esc(s.chords || '')}</textarea>
+      <div class="card" style="margin-top:10px;padding:14px;background:#FBFAFE">
+        <b style="font-size:.95rem">让 AI 帮你整理和弦</b>
+        <p class="muted" style="margin:4px 0 10px">复制提示词发给 AI（可以连同和弦谱、吉他谱截图一起发），再把 AI 的回答粘贴回来。</p>
+        <div class="btn-row" style="margin-top:0"><button class="btn btn-soft" id="chdPrompt">复制提示词</button><button class="btn btn-ghost" id="chdPaste">粘贴 AI 整理的和弦</button></div>
+      </div></div>
 
     <div class="field" id="sheetField"><label>乐谱<small>图片或 PDF，可多张</small></label>
       <div class="sheets" id="sheetBox"></div>
@@ -175,6 +185,64 @@ async function renderSongEdit(v) {
     $('fLyrics').value = tidyLyrics(t); e.target.value = '';
     toast(isLrc ? '已导入，时间标记已去掉（原文件已保留）' : '已导入歌词');
   };
+  $('lyrPrompt').onclick = async () => {
+    const t = buildLyricsPrompt({ title: $('fTitle').value.trim(), artist: $('fArtist').value.trim(), version: $('fVersion').value.trim() });
+    if (!$('fTitle').value.trim()) toast('先填歌名，AI 才知道是哪首歌');
+    try { await navigator.clipboard.writeText(t); toast('提示词已复制，去 AI 那里粘贴吧'); } catch (e) { sheetText('歌词提示词', t); }
+  };
+  $('lyrPaste').onclick = () => openSheet(`<h3>粘贴 AI 整理的歌词</h3>
+    <textarea id="lyrRaw" style="width:100%;min-height:170px;border:1px solid #D9D6E3;border-radius:14px;padding:12px;font-size:.95rem" placeholder="把 AI 的完整回答粘贴到这里"></textarea>
+    <div class="btn-row"><button class="btn btn-ghost" id="lyrClip">从剪贴板粘贴</button><button class="btn btn-primary" id="lyrCheck">检查</button></div>
+    <div id="lyrPrev"></div>`, w => {
+    const q = x => w.querySelector(x);
+    q('#lyrClip').onclick = async () => { try { q('#lyrRaw').value = await navigator.clipboard.readText(); } catch (e) { toast('无法读取剪贴板，请长按输入框手动粘贴'); } };
+    q('#lyrCheck').onclick = () => {
+      let o; try { o = parseAIJSON(q('#lyrRaw').value); } catch (e) { q('#lyrPrev').innerHTML = `<p style="color:var(--danger);margin-top:12px">${esc(e.message)}</p>`; return; }
+      if (o.lezhi !== 'lyrics') { q('#lyrPrev').innerHTML = `<p style="color:var(--danger);margin-top:12px">这不是歌词结果，请粘贴歌词提示词得到的回答。</p>`; return; }
+      const secs = (Array.isArray(o.sections) ? o.sections : []).map(x => ({ name: String(x.name || '').trim(), lines: (Array.isArray(x.lines) ? x.lines : []).map(l => String(l).replace(/\[\d{1,2}:\d{2}(?:[.:]\d{1,3})?\]/g, '').trim()).filter(Boolean) })).filter(x => x.lines.length);
+      if (o.found === false || !secs.length) { q('#lyrPrev').innerHTML = `<div class="card" style="margin-top:12px"><b>AI 没有找到可靠的歌词</b><p class="muted" style="margin:6px 0 0">${esc(o.note || '可以把歌词截图或网页上的歌词一起发给 AI，再试一次。')}</p></div>`; return; }
+      const unc = new Set((Array.isArray(o.uncertain_lines) ? o.uncertain_lines : []).map(x => String(x).trim()));
+      const text = secs.map(x => x.lines.join('\n')).join('\n\n');
+      const total = secs.reduce((a, x) => a + x.lines.length, 0);
+      const diff = (o.title && $('fTitle').value.trim() && String(o.title).trim() !== $('fTitle').value.trim()) ? `<p style="color:#A0722C">注意：AI 写的歌名是「${esc(o.title)}」，和你填的不一样，请确认是同一首歌。</p>` : '';
+      q('#lyrPrev').innerHTML = `<div class="card" style="margin-top:12px">${diff}<b>${secs.length} 段 · ${total} 句</b>${o.source ? `<span class="muted"> · 来源：${esc(o.source)}</span>` : ''}
+        <div style="max-height:300px;overflow:auto;margin-top:8px;line-height:1.8">${secs.map(x => `<div class="muted" style="margin-top:8px">${esc(x.name)}</div>` + x.lines.map(l => `<div${unc.has(l) ? ' style="background:#FBF1DC"' : ''}>${esc(l)}${unc.has(l) ? ' <span class="chip" style="background:#FBF1DC;color:#A0722C">不确定</span>' : ''}</div>`).join('')).join('')}</div>
+        ${unc.size ? '<p class="note">标黄的句子 AI 不确定，导入后请对照原唱核对。</p>' : '<p class="note">AI 整理的歌词可能有错，导入后请对照原唱核对。</p>'}
+        <button class="btn btn-primary btn-block" id="lyrUse" style="margin-top:10px">${$('fLyrics').value.trim() ? '替换现有歌词' : '填入歌词'}</button></div>`;
+      q('#lyrUse').onclick = () => { $('fLyrics').value = text; closeSheet(); toast('歌词已填入，记得点保存'); $('fLyrics').scrollIntoView({ block: 'center' }); };
+    };
+  });
+  $('chdPrompt').onclick = async () => {
+    const t = buildChordsPrompt({ title: $('fTitle').value.trim(), artist: $('fArtist').value.trim(), version: $('fVersion').value.trim(), key: $('fKey').value, lyrics: $('fLyrics').value.trim() });
+    if (!$('fTitle').value.trim()) toast('先填歌名，AI 才知道是哪首歌');
+    try { await navigator.clipboard.writeText(t); toast('提示词已复制，去 AI 那里粘贴吧'); } catch (e) { sheetText('和弦提示词', t); }
+  };
+  $('chdPaste').onclick = () => openSheet(`<h3>粘贴 AI 整理的和弦</h3>
+    <textarea id="chdRaw" style="width:100%;min-height:170px;border:1px solid #D9D6E3;border-radius:14px;padding:12px;font-size:.95rem" placeholder="把 AI 的完整回答粘贴到这里"></textarea>
+    <div class="btn-row"><button class="btn btn-ghost" id="chdClip">从剪贴板粘贴</button><button class="btn btn-primary" id="chdCheck">检查</button></div>
+    <div id="chdPrev"></div>`, w => {
+    const q = x => w.querySelector(x);
+    q('#chdClip').onclick = async () => { try { q('#chdRaw').value = await navigator.clipboard.readText(); } catch (e) { toast('无法读取剪贴板，请长按输入框手动粘贴'); } };
+    q('#chdCheck').onclick = () => {
+      let o; try { o = parseAIJSON(q('#chdRaw').value); } catch (e) { q('#chdPrev').innerHTML = `<p style="color:var(--danger);margin-top:12px">${esc(e.message)}</p>`; return; }
+      if (o.lezhi !== 'chords') { q('#chdPrev').innerHTML = `<p style="color:var(--danger);margin-top:12px">这不是和弦结果，请粘贴和弦提示词得到的回答。</p>`; return; }
+      const S = v => String(v == null ? '' : v).trim();
+      const secs = (Array.isArray(o.sections) ? o.sections : []).map(x => ({ name: S(x.name), prog: S(x.progression), lines: (Array.isArray(x.lines) ? x.lines : []).map(l => ({ lyric: S(l.lyric), chords: S(l.chords) })).filter(l => l.chords) })).filter(x => x.prog || x.lines.length);
+      if (o.found === false || !secs.length) { q('#chdPrev').innerHTML = `<div class="card" style="margin-top:12px"><b>AI 没有找到可靠的和弦</b><p class="muted" style="margin:6px 0 0">${esc(o.note || '可以把和弦谱或吉他谱截图一起发给 AI，再试一次。')}</p></div>`; return; }
+      const head = [S(o.key) ? '调：' + S(o.key) : '', S(o.capo) ? '变调夹：' + S(o.capo) : ''].filter(Boolean).join('　');
+      const text = (head ? head + '\n\n' : '') + secs.map(x => `【${x.name || '段落'}】` + (x.prog ? ' ' + x.prog : '') + (x.lines.length ? '\n' + x.lines.map(l => l.chords + (l.lyric ? '　｜' + l.lyric : '')).join('\n') : '')).join('\n\n');
+      const unc = (Array.isArray(o.uncertain) ? o.uncertain : []).map(S).filter(Boolean);
+      const hit = S(o.key) ? matchKey(S(o.key)) : null;
+      const curKey = $('fKey').value;
+      q('#chdPrev').innerHTML = `<div class="card" style="margin-top:12px"><b>${secs.length} 段和弦</b>${head ? ' · ' + esc(head) : ''}${o.source ? `<span class="muted"> · 来源：${esc(o.source)}</span>` : ''}
+        <pre style="white-space:pre-wrap;font-family:inherit;max-height:300px;overflow:auto;margin:8px 0 0;line-height:1.8">${esc(text)}</pre>
+        ${unc.length ? `<p class="note">AI 不确定：${unc.map(esc).join('；')}</p>` : ''}
+        ${hit && hit !== curKey ? `<label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="chdKey" ${curKey === '不确定' ? 'checked' : ''} style="width:22px;height:22px;accent-color:var(--olive)">${curKey === '不确定' ? '同时把调性设为 ' + esc(hit) : '你填的调性是 ' + esc(curKey) + '，勾选改成 ' + esc(hit)}</label>` : ''}
+        <p class="note">AI 整理的和弦可能有错，导入后请对照原谱核对。</p>
+        <button class="btn btn-primary btn-block" id="chdUse" style="margin-top:10px">${$('fChords').value.trim() ? '替换现有和弦' : '填入和弦'}</button></div>`;
+      q('#chdUse').onclick = () => { $('fChords').value = text; if (q('#chdKey')?.checked) $('fKey').value = hit; closeSheet(); toast('和弦已填入，记得点保存'); $('fChords').scrollIntoView({ block: 'center' }); };
+    };
+  });
   $('tidyBtn').onclick = () => { $('fLyrics').value = tidyLyrics($('fLyrics').value); toast('已整理：去掉多余空格和空行'); };
   $('fTitle').oninput = () => { if (!pending.cover && !s.coverFileId) $('coverPrev').innerHTML = coverHTML({ title: $('fTitle').value }, null); };
   $('cancelBtn').onclick = () => history.back();
