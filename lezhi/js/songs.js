@@ -6,7 +6,7 @@ const STATUS = {
   practiced: { name: '已练习', cls: 'practiced', tip: '至少练过一次' }
 };
 const KEYS = ['不确定', 'C', 'C#/D♭', 'D', 'D#/E♭', 'E', 'F', 'F#/G♭', 'G', 'G#/A♭', 'A', 'A#/B♭', 'B'];
-const MAX_AUDIO = 60 * 1048576, MAX_IMG = 15 * 1048576;
+const MAX_AUDIO = 200 * 1048576, MAX_IMG = 15 * 1048576;
 
 const Songs = {
   async all() { return (await DB.all('songs')).filter(s => !s.deleted); },
@@ -94,7 +94,7 @@ async function renderSongEdit(v) {
         <label class="mini-btn" style="display:grid;place-items:center">选图片<input type="file" id="fCover" accept="image/*"></label>
         <button class="mini-btn danger" id="coverClear" ${s.coverFileId ? '' : 'hidden'}>用默认</button></div></div>
 
-    <div class="field" id="audioField"><label>原唱音频<small>只上传你有权使用的音频</small></label>
+    <div class="field" id="audioField"><label>原唱音频<small>只上传你有权使用的音频；大文件会自动压缩</small></label>
       <div class="file-pick"><span class="grow" id="audioName">${audioInfo ? esc(audioInfo.name || '已上传音频') + '（' + fmtBytes(audioInfo.size) + '）' : '还没有音频'}</span>
         <label class="mini-btn" style="display:grid;place-items:center">选音频<input type="file" id="fAudio"></label>
         <button class="mini-btn danger" id="audioClear" ${s.audioFileId ? '' : 'hidden'}>移除</button></div></div>
@@ -146,11 +146,26 @@ async function renderSongEdit(v) {
     if (/^(qmc\w*|mflac|mgg\w*|kgm|kgma|vpr|ncm|kwm|tm\d|bkc\w*|uc!)$/.test(ext)) { openSheet(`<h3>这个文件是加密的会员下载格式</h3><p>「${esc(f.name)}」是音乐 App 的加密格式，只能在那个 App 里播放，乐知读不了。可以换成 mp3、m4a、wav、flac 等普通音频文件。</p><button class="btn btn-primary btn-block" data-close>知道了</button>`); return; }
     const isAudio = (f.type || '').startsWith('audio/') || /^(mp3|m4a|aac|wav|ogg|oga|opus|flac|amr|wma|3gp|mp4|webm)$/.test(ext);
     if (!isAudio) { toast('这不是音频文件，请选 mp3、m4a、wav 等'); return; }
-    if (f.size > MAX_AUDIO) { toast('音频超过 60 MB，请换一个小一些的文件'); return; }
+    if (f.size > MAX_AUDIO) { toast('音频超过 200 MB，请换一个小一些的文件'); return; }
     $('audioName').textContent = '正在检查能否播放…';
     const ok = await new Promise(res => { const a = new Audio(); const u = URL.createObjectURL(f); const done = v => { URL.revokeObjectURL(u); res(v); }; a.onloadedmetadata = () => done(true); a.onerror = () => done(false); setTimeout(() => done(null), 6000); a.preload = 'metadata'; a.src = u; });
     if (ok === false) { $('audioName').textContent = audioInfo ? esc(audioInfo.name) : '还没有音频'; openSheet(`<h3>这台手机播放不了这个文件</h3><p>「${esc(f.name)}」的格式手机浏览器不支持。建议换成 mp3 或 m4a 再上传。</p><button class="btn btn-primary btn-block" data-close>知道了</button>`); return; }
-    pending.audio = f; $('audioName').textContent = f.name + '（' + fmtBytes(f.size) + '）· 点保存后生效'; $('audioClear').hidden = false;
+    if (AudioCompress.needs(f)) {
+      const sb = $('saveBtn'); sb.disabled = true; sb.textContent = '压缩中…';
+      $('audioName').textContent = '正在压缩（' + fmtBytes(f.size) + '）… 0%';
+      try {
+        const r = await AudioCompress.run(f, p => { $('audioName').textContent = '正在压缩（' + fmtBytes(f.size) + '）… ' + Math.round(p * 100) + '%'; });
+        pending.audio = r.file;
+        $('audioName').textContent = r.compressed ? `${r.file.name}（${fmtBytes(r.before)} → ${fmtBytes(r.after)}）· 点保存后生效` : f.name + '（' + fmtBytes(f.size) + '）· 点保存后生效';
+      } catch (err) {
+        $('audioName').textContent = audioInfo ? esc(audioInfo.name) : '还没有音频';
+        openSheet(`<h3>压缩没有成功</h3><p>${esc(err.message || err)}</p><button class="btn btn-primary btn-block" data-close>知道了</button>`);
+        return;
+      } finally { sb.disabled = false; sb.textContent = '保存'; }
+    } else {
+      pending.audio = f; $('audioName').textContent = f.name + '（' + fmtBytes(f.size) + '）· 点保存后生效';
+    }
+    $('audioClear').hidden = false;
   };
   $('audioClear').onclick = () => { pending.audio = null; $('audioName').textContent = '还没有音频'; $('audioClear').hidden = true; $('fAudio').value = ''; };
   $('fLyricsFile').onchange = async e => {
