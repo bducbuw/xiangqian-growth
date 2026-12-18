@@ -96,7 +96,7 @@ async function renderSongEdit(v) {
 
     <div class="field" id="audioField"><label>原唱音频<small>只上传你有权使用的音频</small></label>
       <div class="file-pick"><span class="grow" id="audioName">${audioInfo ? esc(audioInfo.name || '已上传音频') + '（' + fmtBytes(audioInfo.size) + '）' : '还没有音频'}</span>
-        <label class="mini-btn" style="display:grid;place-items:center">选音频<input type="file" id="fAudio" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac"></label>
+        <label class="mini-btn" style="display:grid;place-items:center">选音频<input type="file" id="fAudio"></label>
         <button class="mini-btn danger" id="audioClear" ${s.audioFileId ? '' : 'hidden'}>移除</button></div></div>
 
     <div class="field" id="lyricsField"><label>歌词<small>一行一句，空一行分段</small></label>
@@ -139,10 +139,18 @@ async function renderSongEdit(v) {
     pending.cover = f; $('coverPrev').innerHTML = coverHTML(s, trackURL(URL.createObjectURL(f))); $('coverName').textContent = f.name; $('coverClear').hidden = false;
   };
   $('coverClear').onclick = () => { pending.cover = null; $('coverPrev').innerHTML = coverHTML({ title: $('fTitle').value }, null); $('coverName').textContent = '默认封面'; $('coverClear').hidden = true; };
-  $('fAudio').onchange = e => {
+  $('fAudio').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
-    if (f.size > MAX_AUDIO) { toast('音频超过 60 MB，请换一个小一些的文件'); e.target.value = ''; return; }
-    pending.audio = f; $('audioName').textContent = f.name + '（' + fmtBytes(f.size) + '）'; $('audioClear').hidden = false;
+    e.target.value = '';
+    const ext = (f.name.split('.').pop() || '').toLowerCase();
+    if (/^(qmc\w*|mflac|mgg\w*|kgm|kgma|vpr|ncm|kwm|tm\d|bkc\w*|uc!)$/.test(ext)) { openSheet(`<h3>这个文件是加密的会员下载格式</h3><p>「${esc(f.name)}」是音乐 App 的加密格式，只能在那个 App 里播放，乐知读不了。可以换成 mp3、m4a、wav、flac 等普通音频文件。</p><button class="btn btn-primary btn-block" data-close>知道了</button>`); return; }
+    const isAudio = (f.type || '').startsWith('audio/') || /^(mp3|m4a|aac|wav|ogg|oga|opus|flac|amr|wma|3gp|mp4|webm)$/.test(ext);
+    if (!isAudio) { toast('这不是音频文件，请选 mp3、m4a、wav 等'); return; }
+    if (f.size > MAX_AUDIO) { toast('音频超过 60 MB，请换一个小一些的文件'); return; }
+    $('audioName').textContent = '正在检查能否播放…';
+    const ok = await new Promise(res => { const a = new Audio(); const u = URL.createObjectURL(f); const done = v => { URL.revokeObjectURL(u); res(v); }; a.onloadedmetadata = () => done(true); a.onerror = () => done(false); setTimeout(() => done(null), 6000); a.preload = 'metadata'; a.src = u; });
+    if (ok === false) { $('audioName').textContent = audioInfo ? esc(audioInfo.name) : '还没有音频'; openSheet(`<h3>这台手机播放不了这个文件</h3><p>「${esc(f.name)}」的格式手机浏览器不支持。建议换成 mp3 或 m4a 再上传。</p><button class="btn btn-primary btn-block" data-close>知道了</button>`); return; }
+    pending.audio = f; $('audioName').textContent = f.name + '（' + fmtBytes(f.size) + '）· 点保存后生效'; $('audioClear').hidden = false;
   };
   $('audioClear').onclick = () => { pending.audio = null; $('audioName').textContent = '还没有音频'; $('audioClear').hidden = true; $('fAudio').value = ''; };
   $('fLyricsFile').onchange = async e => {
