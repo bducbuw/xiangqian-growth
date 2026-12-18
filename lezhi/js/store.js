@@ -10,9 +10,9 @@ const LS = {
 };
 
 const DB_NAME = 'lezhi-db';
-const DB_VER = 1;
-// songs 歌曲 · works 作品录音 · records 学习记录 · notes 笔记 · files 导入音频/图片等大文件 · trash 回收站 · diag 设备检测
-const STORES = ['songs', 'works', 'records', 'notes', 'files', 'trash', 'diag'];
+const DB_VER = 2;
+// songs 歌曲 · works 作品录音 · records 学习记录 · notes 笔记 · files 导入音频/图片等大文件 · trash 回收站 · diag 设备检测 · ai AI 乐知记录
+const STORES = ['songs', 'works', 'records', 'notes', 'files', 'trash', 'diag', 'ai'];
 let _dbp = null;
 function openDB() {
   if (_dbp) return _dbp;

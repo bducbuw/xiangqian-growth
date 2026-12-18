@@ -232,6 +232,8 @@ async function renderSongDetail(v) {
       <p class="note">开始练习后会自动更新，也可以自己点选修改。</p>
     </div>
 
+    ${aiCardsHTML(s)}
+
     <div class="card">
       <h3 class="ct">歌曲资料 <button class="mini-btn" id="editBtn">编辑</button></h3>
       <div class="muted">资料完整度 ${n}/${cp.length}</div>
@@ -272,6 +274,7 @@ async function renderSongDetail(v) {
   $('favBtn').onclick = async () => { s.fav = !s.fav; await Songs.save(s); const b = $('favBtn'); b.classList.toggle('on', s.fav); b.innerHTML = s.fav ? '<span class="star">★</span>' : '☆'; toast(s.fav ? '已收藏' : '已取消收藏'); };
   // 状态
   $('statusSeg').querySelectorAll('button').forEach(b => b.onclick = async () => { s.status = b.dataset.s; await Songs.save(s); $('statusSeg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); document.querySelector('.song-head .chip').outerHTML = statusChip(s.status); toast('已改为「' + STATUS[s.status].name + '」'); });
+  bindAICards(v, s);
   $('editBtn').onclick = () => location.hash = '#/song-edit/' + encodeURIComponent(s.id);
   v.querySelectorAll('[data-fill]').forEach(b => b.onclick = () => location.hash = '#/song-edit/' + encodeURIComponent(s.id) + '?focus=' + ({ lyrics: 'lyrics', audio: 'audio', chords: 'chords', key: 'key', sheet: 'sheet' }[b.dataset.fill]));
   $('learnBtn').onclick = () => openSheet(`<h3>歌曲学习</h3><p>${s.lyrics ? `歌词已就绪（${lines} 句）。` : '还没有歌词，逐句学习需要先补歌词。'}${s.audioFileId ? '原唱音频已就绪。' : ''}</p><p>逐句学习、跟唱录音和学习小结在阶段 3 完成，做好后从这里进入。</p><button class="btn btn-primary btn-block" data-close>知道了</button>`);
@@ -288,7 +291,7 @@ async function renderSongDetail(v) {
     const box = $('diffList');
     if (!s.difficulties.length) { box.innerHTML = '<div class="muted">唱着觉得难的地方记下来，例如「副歌高音上不去」。</div>'; return; }
     const sorted = [...s.difficulties].sort((a, b) => (a.done - b.done) || b.createdAt.localeCompare(a.createdAt));
-    box.innerHTML = sorted.map(d => `<div class="item ${d.done ? 'done' : ''}"><button class="check ${d.done ? 'on' : ''}" data-tg="${d.id}" aria-label="标记解决">${d.done ? '✓' : ''}</button><div class="grow">${esc(d.text)}<span class="when">${d.done ? '已解决' : '记于 ' + fmtWhen(d.createdAt)}</span></div><button class="mini-btn danger" data-dl="${d.id}">删除</button></div>`).join('');
+    box.innerHTML = sorted.map(d => `<div class="item ${d.done ? 'done' : ''}"><button class="check ${d.done ? 'on' : ''}" data-tg="${d.id}" aria-label="标记解决">${d.done ? '✓' : ''}</button><div class="grow">${esc(d.text)}${d.tip ? `<span class="when">提示：${esc(d.tip)}</span>` : ''}<span class="when">${d.done ? '已解决' : (d.source === 'ai' ? 'AI 建议 · ' : '记于 ') + fmtWhen(d.createdAt)}</span></div><button class="mini-btn danger" data-dl="${d.id}">删除</button></div>`).join('');
     box.querySelectorAll('[data-tg]').forEach(b => b.onclick = async () => { const d = s.difficulties.find(x => x.id === b.dataset.tg); d.done = !d.done; await Songs.save(s); paintDiffs(); });
     box.querySelectorAll('[data-dl]').forEach(b => b.onclick = async () => { s.difficulties = s.difficulties.filter(x => x.id !== b.dataset.dl); await Songs.save(s); paintDiffs(); });
     document.querySelector('#diffList').closest('.card').querySelector('.ct .muted').textContent = s.difficulties.filter(d => !d.done).length + ' 个待解决';

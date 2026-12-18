@@ -1,5 +1,5 @@
 /* 乐知 V1.0 · 主程序（阶段 0 设备检测 + 阶段 1 首页） */
-const APP_VER = '0.3';
+const APP_VER = '0.4';
 const view = document.getElementById('view');
 
 /* ---------- 通用 ---------- */
@@ -31,9 +31,9 @@ const ICON = {
 };
 
 /* ---------- 路由 ---------- */
-const ROUTES = { home: renderHome, courses: renderCourses, songs: renderSongs, song: renderSongDetail, 'song-edit': renderSongEdit, me: renderMe, check: renderCheck, ai: renderAI, piano: renderSoon('弹唱空间', '虚拟钢琴、和弦与节拍器', '阶段 5', 'piano', 'cham'), practice: renderSoon('随心练习', '听音、标准音模唱、节奏、钢琴自由探索', '阶段 4', 'practice', 'brown') };
-const TAB_OF = { home: 'home', courses: 'courses', songs: 'songs', song: 'songs', 'song-edit': 'songs', me: 'me', check: 'me', ai: 'home', piano: 'home', practice: 'home' };
-const TITLE_OF = { home: '乐知', courses: '基础课', songs: '我的歌曲', song: '歌曲详情', 'song-edit': '歌曲资料', me: '我的', check: '设备检测', ai: 'AI 乐知', piano: '弹唱空间', practice: '随心练习' };
+const ROUTES = { home: renderHome, courses: renderCourses, songs: renderSongs, song: renderSongDetail, 'song-edit': renderSongEdit, me: renderMe, check: renderCheck, ai: renderAI, 'ai-new': renderAINew, 'ai-rec': renderAIRec, 'ai-import': renderAIImport, piano: renderSoon('弹唱空间', '虚拟钢琴、和弦与节拍器', '阶段 5', 'piano', 'cham'), practice: renderSoon('随心练习', '听音、标准音模唱、节奏、钢琴自由探索', '阶段 4', 'practice', 'brown') };
+const TAB_OF = { home: 'home', courses: 'courses', songs: 'songs', song: 'songs', 'song-edit': 'songs', me: 'me', check: 'me', ai: 'home', 'ai-new': 'home', 'ai-rec': 'home', 'ai-import': 'home', piano: 'home', practice: 'home' };
+const TITLE_OF = { home: '乐知', courses: '基础课', songs: '我的歌曲', song: '歌曲详情', 'song-edit': '歌曲资料', me: '我的', check: '设备检测', ai: 'AI 乐知', 'ai-new': 'AI 乐知', 'ai-rec': 'AI 乐知', 'ai-import': 'AI 乐知', piano: '弹唱空间', practice: '随心练习' };
 let current = null;
 function route() {
   const name = parseHash().name;
@@ -45,7 +45,7 @@ function route() {
   const tt = document.getElementById('topTitle');
   tt.innerHTML = isTab ? esc(TITLE_OF[name] || '乐知') : `<button class="back-btn" onclick="history.length>1?history.back():location.hash='#/songs'">‹ ${esc(TITLE_OF[name] || '')}</button>`;
   tt.classList.toggle('brand', isTab);
-  document.getElementById('aiBtn').hidden = name === 'ai';
+  document.getElementById('aiBtn').hidden = name.startsWith('ai');
   closeSheet(); Sound.stopAll(); freeURLs();
   view.innerHTML = '';
   window.scrollTo(0, 0);
@@ -156,9 +156,6 @@ function renderCourses(v) {
   const ch = ['唱歌前的准备', '认识音高与音准', '节奏与节拍', '呼吸与气息', '发声与声音控制', '咬字与歌词表达', '歌曲演唱技巧', '完整歌曲实战'];
   v.innerHTML = `<div class="hello"><h1>基础课程</h1><p>想学哪章点哪章，不计分、不排名。</p></div>
     <div class="list">${ch.map((c, i) => `<div class="row"><span class="ic olive" style="flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-weight:700;color:var(--olive-d)">${i + 1}</span><div class="grow"><div class="t">${c}</div><div class="d">课程内容在阶段 4 制作</div></div></div>`).join('')}</div>`;
-}
-function renderAI(v) {
-  v.innerHTML = soonHTML('AI 乐知', '歌曲资料分析 · 学习方案生成 · 唱歌问题解答<br>（复制提示词给外部 AI，再导入它返回的 JSON）', '阶段 6', 'ai', 'ink');
 }
 function renderCheck(v) { Check.render(v); }
 

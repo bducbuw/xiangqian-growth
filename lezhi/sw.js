@@ -1,8 +1,8 @@
 // 乐知 Service Worker —— 网络优先，离线时用缓存
-const CACHE_NAME = 'lezhi-v3';
+const CACHE_NAME = 'lezhi-v4';
 const ASSETS = [
-  './', './index.html', './manifest.webmanifest?v=3',
-  './css/app.css?v=3', './js/store.js?v=3', './js/check.js?v=3', './js/songs.js?v=3', './js/app.js?v=3',
+  './', './index.html', './manifest.webmanifest?v=4',
+  './css/app.css?v=4', './js/store.js?v=4', './js/check.js?v=4', './js/songs.js?v=4', './js/ai.js?v=4', './js/app.js?v=4',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'
 ];
 self.addEventListener('install', e => {
