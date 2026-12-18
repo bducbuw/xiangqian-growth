@@ -194,7 +194,7 @@ const Check = (() => {
           <button class="btn btn-soft" id="heardBtn">听到了</button>
         </div>
         <div class="btn-row">
-          <button class="btn btn-ghost" id="loopBtn">连续播放（测锁屏）</button>
+          <button class="btn btn-ghost" id="loopBtn">连续播放</button>
           <button class="btn btn-danger" id="stopAllBtn">■ 停止全部声音</button>
         </div>
         <p class="note">测锁屏：点「连续播放」，然后按主页键或锁屏，过几秒再回来。声音应该已经停了，回来后点下面的确认。</p>
