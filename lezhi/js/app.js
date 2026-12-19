@@ -1,18 +1,19 @@
 /* 乐知 V1.0 · 主程序（阶段 0 设备检测 + 阶段 1 首页） */
-const APP_VER = '0.5.1';
+const APP_VER = '0.6';
 const view = document.getElementById('view');
 
 /* ---------- 通用 ---------- */
 function toast(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2200); }
 function openSheet(html, onMount) {
   const w = document.getElementById('sheet');
+  if (window._onSheetClose) { const f = window._onSheetClose; window._onSheetClose = null; f(); }
   w.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${html}</div>`;
   w.hidden = false;
   w.onclick = e => { if (e.target === w) closeSheet(); };
   w.querySelectorAll('[data-close]').forEach(b => b.onclick = closeSheet);
   onMount && onMount(w);
 }
-function closeSheet() { const w = document.getElementById('sheet'); w.hidden = true; w.innerHTML = ''; }
+function closeSheet() { const w = document.getElementById('sheet'); if (window._onSheetClose) { const f = window._onSheetClose; window._onSheetClose = null; try { f(); } catch (e) {} } w.hidden = true; w.innerHTML = ''; }
 function sheetText(title, text) { openSheet(`<h3>${esc(title)}</h3><p>长按下面的文字可以全选复制。</p><textarea style="width:100%;min-height:220px;border:1px solid var(--line);border-radius:12px;padding:12px;background:#fff" readonly>${esc(text)}</textarea><button class="btn btn-ghost btn-block" data-close style="margin-top:12px">关闭</button>`); }
 
 /* 三档文字大小 */
@@ -31,9 +32,9 @@ const ICON = {
 };
 
 /* ---------- 路由 ---------- */
-const ROUTES = { home: renderHome, courses: renderCourses, songs: renderSongs, song: renderSongDetail, 'song-edit': renderSongEdit, me: renderMe, check: renderCheck, ai: renderAI, 'ai-new': renderAINew, 'ai-rec': renderAIRec, 'ai-import': renderAIImport, piano: renderSoon('弹唱空间', '虚拟钢琴、和弦与节拍器', '阶段 5', 'piano', 'cham'), practice: renderSoon('随心练习', '听音、标准音模唱、节奏、钢琴自由探索', '阶段 4', 'practice', 'brown') };
-const TAB_OF = { home: 'home', courses: 'courses', songs: 'songs', song: 'songs', 'song-edit': 'songs', me: 'me', check: 'me', ai: 'home', 'ai-new': 'home', 'ai-rec': 'home', 'ai-import': 'home', piano: 'home', practice: 'home' };
-const TITLE_OF = { home: '乐知', courses: '基础课', songs: '我的歌曲', song: '歌曲详情', 'song-edit': '歌曲资料', me: '我的', check: '设备检测', ai: 'AI 乐知', 'ai-new': 'AI 乐知', 'ai-rec': 'AI 乐知', 'ai-import': 'AI 乐知', piano: '弹唱空间', practice: '随心练习' };
+const ROUTES = { home: renderHome, courses: renderCourses, songs: renderSongs, song: renderSongDetail, 'song-edit': renderSongEdit, learn: renderLearn, me: renderMe, check: renderCheck, ai: renderAI, 'ai-new': renderAINew, 'ai-rec': renderAIRec, 'ai-import': renderAIImport, piano: renderSoon('弹唱空间', '虚拟钢琴、和弦与节拍器', '阶段 5', 'piano', 'cham'), practice: renderSoon('随心练习', '听音、标准音模唱、节奏、钢琴自由探索', '阶段 4', 'practice', 'brown') };
+const TAB_OF = { home: 'home', courses: 'courses', songs: 'songs', song: 'songs', 'song-edit': 'songs', learn: 'songs', me: 'me', check: 'me', ai: 'home', 'ai-new': 'home', 'ai-rec': 'home', 'ai-import': 'home', piano: 'home', practice: 'home' };
+const TITLE_OF = { home: '乐知', courses: '基础课', songs: '我的歌曲', song: '歌曲详情', 'song-edit': '歌曲资料', learn: '歌曲学习', me: '我的', check: '设备检测', ai: 'AI 乐知', 'ai-new': 'AI 乐知', 'ai-rec': 'AI 乐知', 'ai-import': 'AI 乐知', piano: '弹唱空间', practice: '随心练习' };
 let current = null;
 function route() {
   const name = parseHash().name;
@@ -46,6 +47,7 @@ function route() {
   tt.innerHTML = isTab ? esc(TITLE_OF[name] || '乐知') : `<button class="back-btn" onclick="history.length>1?history.back():location.hash='#/songs'">‹ ${esc(TITLE_OF[name] || '')}</button>`;
   tt.classList.toggle('brand', isTab);
   document.getElementById('aiBtn').hidden = name.startsWith('ai');
+  if (window._leave) { const f = window._leave; window._leave = null; try { f(); } catch (e) {} }
   closeSheet(); Sound.stopAll(); freeURLs();
   view.innerHTML = '';
   window.scrollTo(0, 0);
@@ -223,11 +225,31 @@ function makeToneWav(sec = 3) {
   for (let i = 0; i < n; i++) { const k = Math.floor(i / per), t = (i % per) / sr, f = notes[k]; const env = Math.exp(-t * 2.2) * Math.min(1, t * 80); const s = (Math.sin(2 * Math.PI * f * i / sr) + .3 * Math.sin(4 * Math.PI * f * i / sr)) * env * .35; dv.setInt16(44 + i * 2, Math.max(-1, Math.min(1, s)) * 32767, true); }
   return new Blob([buf], { type: 'audio/wav' });
 }
+function makeDemoSongWav(lineCount, per = 3) {
+  const sr = 16000, n = sr * per * lineCount, buf = new ArrayBuffer(44 + n * 2), dv = new DataView(buf);
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); dv.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+  dv.setUint32(24, sr, true); dv.setUint32(28, sr * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); w(36, 'data'); dv.setUint32(40, n * 2, true);
+  const scale = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25];
+  const noteLen = per / 5;
+  for (let i = 0; i < n; i++) {
+    const t = i / sr, line = Math.floor(t / per), lt = t - line * per, k = Math.floor(lt / noteLen);
+    if (k >= 4) { dv.setInt16(44 + i * 2, 0, true); continue; }
+    const f = scale[(line + k * 2) % scale.length], nt = lt - k * noteLen;
+    const env = Math.exp(-nt * 3) * Math.min(1, nt * 60);
+    const v = (Math.sin(2 * Math.PI * f * t) + .25 * Math.sin(4 * Math.PI * f * t)) * env * .35;
+    dv.setInt16(44 + i * 2, Math.max(-1, Math.min(1, v)) * 32767, true);
+  }
+  return new Blob([buf], { type: 'audio/wav' });
+}
 async function loadDemo() {
   const now = Date.now();
   await DB.put('songs', { id: 'demo_song', demo: true, title: '月亮代表我的心', artist: '邓丽君', version: '原版', key: 'E', link: '', status: 'practicing', fav: true, sheetFileIds: [], difficulties: [{ id: 'demo_d1', text: '副歌「我的情也真」气息不够', done: false, createdAt: nowISO() }],
     lyrics: '你问我爱你有多深\n我爱你有几分\n我的情也真\n我的爱也真\n月亮代表我的心\n\n你问我爱你有多深\n我爱你有几分\n我的情不移\n我的爱不变\n月亮代表我的心', chords: '', createdAt: nowISO(), updatedAt: nowISO() });
-  LS.set('lastLearn', { type: 'song', id: 'demo_song', title: '月亮代表我的心', sub: '逐句学习 · 第 2 段第 3 句', line: '你问我爱你有多深，我爱你有几分', route: '#/song/demo_song', at: new Date(now - 3600e3).toISOString(), demo: true });
+  { const ds = await DB.get('songs', 'demo_song'); const ls = songLines(ds); const blob = makeDemoSongWav(ls.length);
+    await DB.put('files', { id: 'demo_audio', blob, name: '示例旋律.wav', type: 'audio/wav', size: blob.size, kind: 'audio', songId: 'demo_song', demo: true, createdAt: nowISO() });
+    ds.audioFileId = 'demo_audio'; ds.timing = { sig: linesSig(ls), src: 'demo', starts: ls.map((l, i) => i * 3), at: nowISO() }; await DB.put('songs', ds); }
+  LS.set('lastLearn', { type: 'song', id: 'demo_song', title: '月亮代表我的心', sub: '逐句学习 · 第 2 段第 3 句', line: '我的情不移', route: '#/learn/demo_song?tab=line&line=7', at: new Date(now - 3600e3).toISOString(), demo: true });
   const items = [['第 3 句 · 第二遍', 0.4], ['副歌 · 跟钢琴', 26], ['第 1 段完整', 50]];
   for (let i = 0; i < items.length; i++) await DB.put('works', { id: 'demo_work_' + i, demo: true, songId: 'demo_song', title: items[i][0], songTitle: '月亮代表我的心', dur: 3, blob: makeToneWav(3), createdAt: new Date(now - items[i][1] * 3600e3).toISOString() });
   toast('示例数据已载入'); location.hash = '#/home';
@@ -235,7 +257,10 @@ async function loadDemo() {
 async function clearDemo() {
   const l = LS.get('lastLearn'); if (l && l.demo) LS.del('lastLearn');
   const ws = await DB.all('works'); for (const w of ws) if (w.demo) await DB.del('works', w.id);
-  await DB.del('songs', 'demo_song'); await DB.del('trash', 'trash_demo_song');
+  await DB.del('songs', 'demo_song'); await DB.del('trash', 'trash_demo_song'); await DB.del('files', 'demo_audio'); LS.del('learnPos.demo_song');
+  for (const r of await DB.all('records')) if (r.songId === 'demo_song') await DB.del('records', r.id);
+  for (const w of await DB.all('works')) if (w.songId === 'demo_song') await DB.del('works', w.id);
+  for (const x of await DB.all('notes')) if (x.songId === 'demo_song') await DB.del('notes', x.id);
   toast('示例数据已清除');
 }
 
