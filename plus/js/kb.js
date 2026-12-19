@@ -521,7 +521,7 @@ function kbPreview(p, ctx){
     made.forEach(({k, card}) => { items.push(['cards', card]); k.clozes.forEach(z => items.push(['clozes', Object.assign(newCloze(card.id), z)])); });
     const newTags = [...new Set(picks.flatMap(k => k.tags))].filter(x => !allTags().includes(x)); if (newTags.length) LS.set('tags', [...new Set(LS.get('tags', []).concat(newTags))]);
     if (t) items.push(['tasks', Object.assign({}, t, {learnState: t.status === 'done' || ctx.finishTask ? 'imported' : t.learnState, status: ctx.finishTask ? 'done' : t.status, doneAt: ctx.finishTask && t.status !== 'done' ? nowISO() : t.doneAt, learnJson: ctx.raw || t.learnJson, cardIds: made.map(m => m.card.id)})]);
-    if (ctx.collabId){ const c = byId('collabs', ctx.collabId); if (c) items.push(['collabs', Object.assign({}, c, {state: 'applied', reviewLog: (c.reviewLog||[]).concat([{at: nowISO(), text: '采纳：' + made.length + ' 张卡片存入知识库'}])})]); }
+    if (ctx.collabId){ const c = byId('collabs', ctx.collabId); if (c) items.push(['collabs', Object.assign({}, c, {state: ctx.keepCollab ? c.state : 'applied', reviewLog: (c.reviewLog||[]).concat([{at: nowISO(), text: (ctx.keepCollab ? '方法说明：' : '采纳：') + made.length + ' 张卡片存入知识库'}])})]); }
     items.push(ev('kb', '导入 ' + made.length + ' 张知识卡片' + (t ? '（来自学习任务「' + t.title + '」）' : ctx.collabId ? '（来自 AI 协作）' : ''), {goalId: goal || undefined, taskId: ctx.taskId}));
     closeSheet();
     await act(() => commit(items), '已存入知识库：' + made.length + ' 张卡片');

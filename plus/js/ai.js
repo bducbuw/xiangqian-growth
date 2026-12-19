@@ -19,6 +19,17 @@ const SCHEMA = {
     tasks: [{title:'任务名称', type:'learn 或 practice 或 check 或 outcome', date:'YYYY-MM-DD', minutes:60, priority:'1 高 / 2 中 / 3 低，填数字', content:'具体学习或练习内容', action:'要采取的行动', standard:'怎样算完成', outcome_id:'关联的阶段成果：已有的填资料包里的 outcome_id，新建的填 new_outcomes 里的 ref，没有就填空字符串', depends_on:'前置任务在 tasks 数组中的序号（从 0 开始），没有就填 null'}],
     assumptions: ['你做出的假设，没有就留空数组']
   },
+  habit: {
+    collab_id: '原样填写资料包里的 collab_id',
+    type: 'plan',
+    mode: 'habit',
+    goal_id: '原样填写资料包里的 goal_id',
+    plan_name: '计划名称',
+    summary: '用两三句话说明安排思路',
+    items: [{date:'YYYY-MM-DD', text:'当天要做的最小行动，一句话，20 字以内，例如：读 2 页', tags:['1 到 3 个短标签，例如：阅读、睡前']}],
+    notes: [{title:'说明的标题', text:'对养成这个习惯有用的方法、说明或清单，一段文字', tags:['短标签']}],
+    assumptions: ['你做出的假设，没有就留空数组']
+  },
   knowledge: {
     collab_id: '原样填写', type: 'knowledge', goal_id: '原样填写', task_id: '原样填写，没有就填空字符串',
     cards: [{title:'知识点名称', core:'核心内容', key_points:'重点', difficulties:'难点', examples:'例子', pitfalls:'易错点', tags:['重点','高频考点','易错','难点','需要理解','记忆困难 中选择或自定义'], related:['相关知识点名称'],
@@ -51,6 +62,8 @@ function goalPackData(g, scope){
   if (scope.notes) d.notes = S.notes.filter(n => n.goalId === g.id).slice(-20).map(n => ({type: NOTE_T[n.type], date: n.date, text: n.text}));
   return d;
 }
+const PLAN_MODE = {exam:'备考类（阶段成果 + 每天任务 + 复习）', habit:'习惯养成类（每天一句打卡 + 标签，只做记录）'};
+const isHabit = o => !!o && (o.mode === 'habit' || (!Array.isArray(o.tasks) && Array.isArray(o.items)));
 function instructionText(type, extra){
   const common = [
     '你是 Growth 个人成长 App 的协作助手。下面是用户从 Growth 导出的资料包（JSON）。',
@@ -68,6 +81,9 @@ function instructionText(type, extra){
     plan: ['本次任务：为目标「' + extra.goalName + '」制定计划草案。',
       '安排范围：' + extra.from + ' 至 ' + extra.to + '。',
       '要求：结合每周可投入时间分配每天的任务，单日预计耗时不要明显超过每周投入时间的日均值；任务要对应阶段成果（填 outcome_id）；每项任务写清具体内容、行动和完成标准；不要安排在截止日期之后。' + (extra.noOutcomes ? '\n这个目标还没有阶段成果：请在 new_outcomes 里建议 3 到 5 个阶段成果（权重合计 100，其中一个是最终成果），任务的 outcome_id 填对应的 ref。' : '\n已有阶段成果时，new_outcomes 填空数组 []。') + (extra.note ? '\n用户补充要求：' + extra.note : '')],
+    habit: ['本次任务：为习惯养成目标「' + extra.goalName + '」制定打卡计划草案。',
+      '安排范围：' + extra.from + ' 至 ' + extra.to + '。',
+      '要求：这是习惯养成，不是备考：不要阶段成果、不要完成标准、不要复习题。items 按天安排，每条只写一句当天要做的最小行动（20 字以内，像标签一样简短），可以安排休息日（那天不写）；tags 写 1 到 3 个短标签；单日耗时不要明显超过每周投入时间的日均值，开始阶段宁可少一点；notes 写几条对养成这个习惯有用的方法或说明（每条一段文字，用户可以存进知识库），没有就填空数组；不要安排在截止日期之后。' + (extra.note ? '\n用户补充要求：' + extra.note : '')],
     knowledge: ['本次任务：把下面的学习内容整理成知识卡片和挖空题。',
       '学习内容：' + (extra.content || '见用户另外提供的资料'),
       '要求：每张卡片一个知识点，核心内容准确简洁；每张卡片配 1 到 3 道挖空题，挖空处用 ____ 表示，answers 列出所有可接受的写法。' + (extra.note ? '\n用户补充要求：' + extra.note : '')],
@@ -106,7 +122,8 @@ function aiExport(pre){
     const ty = tsel.value; $('#tdesc', box).textContent = COLLAB_TYPES[ty].desc;
     $('#scopes', box).innerHTML = Object.entries(SCOPES).map(([k,v]) => '<label class="row small" style="gap:8px;padding:4px 0"><input type="checkbox" name="sc_' + k + '"' + (def[ty].includes(k) ? ' checked' : '') + '> ' + v + '</label>').join('');
     const g = byId('goals', $('[name=goalId]', box).value) || {};
-    $('#tfields', box).innerHTML = ty === 'plan' ? '<div class="two"><div><label class="f">安排开始</label><input class="i" type="date" name="from" value="' + (pre.from || today()) + '"></div><div><label class="f">安排结束</label><input class="i" type="date" name="to" value="' + (pre.to || addDays(today(), 13)) + '"></div></div>'
+    const pm = pre.mode || g.planMode || 'exam';
+    $('#tfields', box).innerHTML = ty === 'plan' ? '<label class="f">计划类型</label><select class="i" name="mode">' + opt(PLAN_MODE, pm) + '</select><div class="small muted" data-pmd></div><div class="two"><div><label class="f">安排开始</label><input class="i" type="date" name="from" value="' + (pre.from || today()) + '"></div><div><label class="f">安排结束</label><input class="i" type="date" name="to" value="' + (pre.to || addDays(today(), 13)) + '"></div></div>'
       : ty === 'knowledge' ? '<label class="f">学习内容</label><textarea class="i" name="content" placeholder="可以粘贴教材段落、笔记，或写明章节">' + esc(pre.content || (t ? [t.title, t.content].filter(Boolean).join('：') : '')) + '</textarea>' : '';
   };
   const drawInfo = () => {
@@ -119,21 +136,25 @@ function aiExport(pre){
     const ctx = $('[name=ctx]', box), use = $('[name=useCtx]', box);
     ctx.oninput = () => { if (ctx.value.trim()) use.checked = true; };
   };
-  tsel.onchange = draw; $('[name=goalId]', box).onchange = () => { draw(); drawInfo(); }; draw(); drawInfo();
+  const drawMode = () => { const m = $('[name=mode]', box), d = $('[data-pmd]', box); if (!m || !d) return; const hb = m.value === 'habit';
+    d.textContent = hb ? 'AI 只给每天一句简短的打卡内容和标签，不建阶段成果、不出复习题；打勾照样算连续学习和抽奖券，方法说明可以存进知识库。' : '原来的方式：阶段成果、每天的学习任务和完成标准。';
+    const so = $('#scopes [name=sc_outcomes]', box); if (so) so.checked = !hb; };
+  const draw2 = () => { draw(); const m = $('[name=mode]', box); if (m){ m.onchange = drawMode; drawMode(); } };
+  tsel.onchange = draw2; $('[name=goalId]', box).onchange = () => { draw2(); drawInfo(); }; draw2(); drawInfo();
   const build = () => {
     const v = formVals(box); const g = byId('goals', v.goalId);
     if (v.type === 'plan' && (!v.from || !v.to || v.to < v.from)) { toast('请选择正确的安排日期范围', true); return null; }
     const scope = {}; Object.keys(SCOPES).forEach(k => scope[k] = v['sc_' + k]);
-    const id = uid('collab');
+    const id = uid('collab'), hb = v.type === 'plan' && v.mode === 'habit', ik = hb ? 'habit' : v.type;
     const pack = {
-      app: 'growth-plus', pack_version: 1, collab_id: id, type: v.type, goal_id: g.id, task_id: t ? t.id : '', created_at: nowISO(),
-      instruction: instructionText(v.type, {goalName: g.name, noOutcomes: !outcomesOf(g.id).length, from: v.from, to: v.to, content: v.content, note: v.note, ctx: v.useCtx && v.ctx ? v.ctx.trim() : ''}),
-      output_format: SCHEMA[v.type],
+      app: 'growth-plus', pack_version: 1, collab_id: id, type: v.type, mode: v.type === 'plan' ? (hb ? 'habit' : 'exam') : undefined, goal_id: g.id, task_id: t ? t.id : '', created_at: nowISO(),
+      instruction: instructionText(ik, {goalName: g.name, noOutcomes: !outcomesOf(g.id).length, from: v.from, to: v.to, content: v.content, note: v.note, ctx: v.useCtx && v.ctx ? v.ctx.trim() : ''}),
+      output_format: SCHEMA[ik],
       data: goalPackData(g, scope)
     };
-    return {pack, rec: {id, type: v.type, goalId: g.id, taskId: t ? t.id : '', state:'waiting', createdAt: pack.created_at, scope: Object.keys(scope).filter(k => scope[k]), request: v}};
+    return {pack, rec: {id, type: v.type, mode: v.type === 'plan' ? (hb ? 'habit' : 'exam') : undefined, goalId: g.id, taskId: t ? t.id : '', state:'waiting', createdAt: pack.created_at, scope: Object.keys(scope).filter(k => scope[k]), request: v}};
   };
-  const save = async (r, how) => { await commit([['collabs', r.rec], ev('ai', '导出 AI 资料包：' + COLLAB_TYPES[r.rec.type].name + '（' + how + '）', {goalId: r.rec.goalId})]); };
+  const save = async (r, how) => { const g = byId('goals', r.rec.goalId); await commit([['collabs', r.rec]].concat(r.rec.type === 'plan' && g && (g.planMode || 'exam') !== r.rec.mode ? [['goals', Object.assign({}, g, {planMode: r.rec.mode})]] : []).concat([ev('ai', '导出 AI 资料包：' + COLLAB_TYPES[r.rec.type].name + (r.rec.mode === 'habit' ? '（习惯养成）' : '') + '（' + how + '）', {goalId: r.rec.goalId})])); };
   $('[data-dl]', box).onclick = async () => { const r = build(); if (!r) return; closeSheet(); await act(() => save(r, '文件')); download('growth-ai-' + r.rec.type + '-' + today() + '.json', JSON.stringify(r.pack, null, 2)); };
   $('[data-cp]', box).onclick = async () => { const r = build(); if (!r) return; try { await navigator.clipboard.writeText(JSON.stringify(r.pack, null, 2)); } catch(e){ return toast('复制失败，请改用下载文件', true); } closeSheet(); await act(() => save(r, '复制'), '已复制，粘贴到 AI 对话框即可'); };
 }
@@ -176,7 +197,14 @@ function checkResult(o){
   if (rec && rec.type !== 'growth' && !byId('goals', rec.goalId)) severe.push('对应的目标已不存在。');
   if (severe.length) return {severe, warn, rec};
   const dateOk = d => /^\d{4}-\d{2}-\d{2}$/.test(d||'') && !isNaN(new Date(d + 'T00:00:00'));
-  if (o.type === 'plan'){
+  if (o.type === 'plan' && rec.mode === 'habit' && !isHabit(o)) warn.push('这个资料包是习惯养成类，但结果像备考类计划，会按备考类导入。');
+  if (o.type === 'plan' && isHabit(o)){
+    if (!Array.isArray(o.items) || !o.items.length) severe.push('items 为空或格式不对。');
+    else o.items.forEach((t, i) => { const n = '第 ' + (i+1) + ' 条'; if (!t || !String(t.text||t.title||'').trim()) severe.push(n + '没有内容。'); if (!dateOk(t && t.date)) severe.push(n + '日期格式不对：' + ((t && t.date)||'空')); });
+    (o.notes||[]).forEach((x, i) => { if (!x || !x.title || !x.text) warn.push('第 ' + (i+1) + ' 条说明缺少标题或内容，存知识库时会跳过。'); });
+    const g = byId('goals', rec.goalId);
+    if (g.deadline && (o.items||[]).some(t => t && t.date > g.deadline)) warn.push('有打卡排在目标截止日期之后。');
+  } else if (o.type === 'plan'){
     const nos = Array.isArray(o.new_outcomes) ? o.new_outcomes : [], refs = new Set(nos.map(x => x && x.ref).filter(Boolean));
     nos.forEach((x, i) => { if (!x || !x.name) severe.push('建议新建的第 ' + (i+1) + ' 个阶段成果缺少名称。'); });
     if (nos.length){
@@ -217,13 +245,15 @@ function aiOpen(id){
         + nos.map((x, i) => '<div class="item"' + (x.skip ? ' style="opacity:.45"' : '') + '><div class="grow"><div class="t small">' + esc(x.name) + (x.is_final === true || x.is_final === 'true' ? ' <span class="tag">最终成果</span>' : '') + ' · ' + (+x.weight||0) + '%' + (x.skip ? ' · 不要' : '') + '</div><div class="m">' + esc(x.criteria||'') + (used(x.ref) ? '（' + used(x.ref) + ' 项任务）' : '') + '</div></div>' + (c.state === 'review' ? '<button class="btn sm" data-a="oce" data-i="' + i + '">修改</button>' : '') + '</div>').join('')
         + '<div class="small ' + (ws === 100 ? 'muted' : '') + '" style="margin-top:4px' + (ws === 100 ? '' : ';color:var(--warn,#c77700)') + '">权重合计 ' + ws + '%' + (ws === 100 ? '' : '，建议调到 100%') + '</div></div>';
     }
-    if (o.type === 'plan') h += (o.summary ? '<div class="card" style="box-shadow:none">' + esc(o.summary) + '</div>' : '') + '<div class="card" style="box-shadow:none"><b class="small">建议的计划：' + esc(o.plan_name||'') + '（' + o.tasks.length + ' 项任务）</b>' + o.tasks.slice(0, 40).map(t => '<div class="small item"><div class="grow">' + esc(t.date) + ' · ' + esc(t.title) + (t.minutes ? ' · ' + t.minutes + ' 分钟' : '') + '</div></div>').join('') + (o.tasks.length > 40 ? '<div class="small muted">还有 ' + (o.tasks.length - 40) + ' 项</div>' : '') + '</div>' + ((o.assumptions||[]).length ? '<div class="small muted">AI 的假设：' + o.assumptions.map(esc).join('；') + '</div>' : '');
+    if (o.type === 'plan' && isHabit(o)) h += '<div class="small"><span class="tag">习惯养成</span></div>' + (o.summary ? '<div class="card" style="box-shadow:none">' + esc(o.summary) + '</div>' : '') + '<div class="card" style="box-shadow:none"><b class="small">打卡安排：' + esc(o.plan_name||'') + '（' + o.items.length + ' 天）</b>' + o.items.slice(0, 40).map(t => '<div class="small item"><div class="grow">' + esc(t.date) + ' · ' + esc(t.text||t.title) + ((t.tags||[]).length ? ' ' + t.tags.map(x => '<span class="tag">' + esc(x) + '</span>').join('') : '') + '</div></div>').join('') + (o.items.length > 40 ? '<div class="small muted">还有 ' + (o.items.length - 40) + ' 天</div>' : '') + '</div>'
+      + ((o.notes||[]).length ? '<div class="card" style="box-shadow:none"><b class="small">方法与说明（' + o.notes.length + ' 条，采纳后可以选存进知识库）</b>' + o.notes.map(x => '<div class="small" style="margin-top:4px"><b>' + esc(x.title||'') + '</b>：' + esc(x.text||'') + '</div>').join('') + '</div>' : '') + ((o.assumptions||[]).length ? '<div class="small muted">AI 的假设：' + o.assumptions.map(esc).join('；') + '</div>' : '');
+    else if (o.type === 'plan') h += (o.summary ? '<div class="card" style="box-shadow:none">' + esc(o.summary) + '</div>' : '') + '<div class="card" style="box-shadow:none"><b class="small">建议的计划：' + esc(o.plan_name||'') + '（' + o.tasks.length + ' 项任务）</b>' + o.tasks.slice(0, 40).map(t => '<div class="small item"><div class="grow">' + esc(t.date) + ' · ' + esc(t.title) + (t.minutes ? ' · ' + t.minutes + ' 分钟' : '') + '</div></div>').join('') + (o.tasks.length > 40 ? '<div class="small muted">还有 ' + (o.tasks.length - 40) + ' 项</div>' : '') + '</div>' + ((o.assumptions||[]).length ? '<div class="small muted">AI 的假设：' + o.assumptions.map(esc).join('；') + '</div>' : '');
     if (o.type === 'knowledge') h += o.cards.map(k => '<div class="card" style="box-shadow:none"><b>' + esc(k.title) + '</b><div class="small">' + esc(k.core) + '</div>' + (k.pitfalls ? '<div class="small muted">易错：' + esc(k.pitfalls) + '</div>' : '') + (k.cloze||[]).map(z => '<div class="small" style="margin-top:4px">✎ ' + esc(z.question) + ' <span class="muted">（' + esc((z.answers||[]).join(' / ')) + '）</span></div>').join('') + '</div>').join('');
     if (o.type === 'analysis' || o.type === 'growth') h += '<div class="card" style="box-shadow:none"><b class="small">总体判断</b><div class="small">' + esc(o.summary||'') + '</div></div>' + ((o.findings||[]).length ? '<div class="card" style="box-shadow:none"><b class="small">发现</b>' + o.findings.map(f => '<div class="small">· ' + esc(f.point) + (f.evidence ? ' <span class="muted">（依据：' + esc(f.evidence) + '）</span>' : '') + '</div>').join('') + '</div>' : '') + ((o.suggestions||[]).length ? '<div class="card" style="box-shadow:none"><b class="small">建议</b>' + o.suggestions.map(f => '<div class="small">· ' + esc(f.text) + (f.reason ? ' <span class="muted">（' + esc(f.reason) + '）</span>' : '') + '</div>').join('') + '</div>' : '') + ((o.uncertain||[]).length ? '<div class="small muted">无法确定：' + o.uncertain.map(esc).join('；') + '</div>' : '');
   }
   if (c.state === 'review'){
     const ap = {plan:'采纳为计划草案', knowledge:'采纳并存入知识库', analysis:'采纳（保存为参考）', growth:'采纳到总结里（仅参考）'}[c.type];
-    h += '<div class="small muted" style="margin-top:8px">' + {plan:'采纳后生成一份计划草案，你还要在计划里检查并点「正式生效」，正式计划才会改变。', knowledge:'采纳后会先预览卡片，你确认后存入知识库，挖空题从明天开始复习。', analysis:'分析只作参考，不会修改任何计划。', growth:'采纳后会显示在对应的周 / 月总结里，只作参考，不会修改计划。'}[c.type] + '</div>';
+    h += '<div class="small muted" style="margin-top:8px">' + (c.type === 'plan' && isHabit(o) ? '采纳后生成一份打卡草案（每天一项，打勾算连续学习和抽奖券），你检查后点「正式生效」；有方法说明的话，接着可以选存进知识库（不出复习题）。' : {plan:'采纳后生成一份计划草案，你还要在计划里检查并点「正式生效」，正式计划才会改变。', knowledge:'采纳后会先预览卡片，你确认后存入知识库，挖空题从明天开始复习。', analysis:'分析只作参考，不会修改任何计划。', growth:'采纳后会显示在对应的周 / 月总结里，只作参考，不会修改计划。'}[c.type]) + '</div>';
     h += '<div class="btns"><button class="btn primary grow" data-a="ok">' + ap + '</button>' + (c.type === 'plan' ? '<button class="btn grow" data-a="mod">修改后采纳</button>' : '') + '</div><div class="btns"><button class="btn grow" data-a="stash">暂存</button><button class="btn grow danger" data-a="no">拒绝</button></div>';
   }
   if (c.state === 'stashed') h += '<div class="btns"><button class="btn primary grow" data-a="back">继续审核</button></div>';
@@ -245,14 +275,25 @@ function aiOpen(id){
     if (k === 'oce'){ closeSheet(); setTimeout(() => newOutcomeEdit(c.id, +a.dataset.i), 60); return; }
     if (k === 'imp'){ closeSheet(); setTimeout(aiImport, 60); }
     if (k === 're' && c.type === 'growth'){ closeSheet(); setTimeout(() => growthAI(c.reportId), 60); return; }
-    if (k === 're'){ closeSheet(); setTimeout(() => aiExport({type: c.type, goalId: c.goalId, taskId: c.taskId}), 60); }
+    if (k === 're'){ closeSheet(); setTimeout(() => aiExport({type: c.type, goalId: c.goalId, taskId: c.taskId, mode: c.mode}), 60); }
     if (k === 'plan'){ closeSheet(); location.hash = '#/plan/' + c.planId; }
     if (k === 'stash'){ closeSheet(); act(() => commit([['collabs', log('stashed', '暂存')]]), '已暂存'); }
     if (k === 'back'){ closeSheet(); await act(() => commit([['collabs', log('review', '继续审核')]])); setTimeout(() => aiOpen(id), 60); }
     if (k === 'no'){ const r = await promptBox('拒绝这个结果', '原因（选填）'); if (r === null) return; closeSheet(); act(() => commit([['collabs', log('rejected', '拒绝' + (r ? '：' + r : ''))], ev('ai', '拒绝 AI 结果', {goalId: c.goalId})]), '已拒绝，原始结果仍保留在历史里'); }
     if (k === 'ok' || k === 'mod'){
       closeSheet();
-      if (c.type === 'plan'){
+      if (c.type === 'plan' && isHabit(o)){
+        const tasks = o.items.filter(t => t && String(t.text||t.title||'').trim()).map(t => ({key: uid('k'), title: String(t.text||t.title).trim(), type: 'practice', date: t.date, minutes: +t.minutes||0, priority: 2, content: (t.tags||[]).length ? '标签：' + t.tags.join(' · ') : '', action: '', standard: '', outcomeId: '', tags: (t.tags||[]).map(String), habit: true, dependsOn: []}));
+        const oldDraft = c.planId ? byId('plans', c.planId) : null;
+        if (oldDraft && oldDraft.state === 'draft'){ await dbDelete('plans', oldDraft.id); S.plans = S.plans.filter(x => x.id !== oldDraft.id); }
+        const p = {id: uid('pl'), goalId: c.goalId, name: o.plan_name || '习惯打卡草案', mode: 'habit', state:'draft', tasks, sourceNote:'外部 AI 导入 · 习惯养成（' + c.id.slice(-6) + '）', collabId: c.id, createdAt: nowISO()};
+        await act(() => commit([['plans', p], ['collabs', log(k === 'mod' ? 'modified' : 'applied', (k === 'mod' ? '修改后采纳' : '采纳') + '：生成习惯打卡草案', {planId: p.id})], ev('ai', '采纳 AI 习惯计划，生成草案「' + p.name + '」', {goalId: c.goalId})]), '已生成打卡草案，检查后再正式生效');
+        location.hash = '#/plan/' + p.id;
+        const ns = (o.notes||[]).filter(x => x && x.title && x.text);
+        if (ns.length && await confirmBox('把方法说明存进知识库？', '共 ' + ns.length + ' 条，作为普通卡片保存，不出复习题，只做记录。下一步可以挑选。', '去挑选')){
+          setTimeout(() => kbPreview({errs: [], warn: [], cards: ns.map(x => ({title: String(x.title), core: String(x.text), keyPoints:'', difficulties:'', examples:'', pitfalls:'', tags: (x.tags||[]).map(String).filter(t => t && t.length <= 12), relatedNames: [], clozes: []}))}, {goalId: c.goalId, collabId: c.id, raw: c.raw, keepCollab: true}), 120);
+        }
+      } else if (c.type === 'plan'){
         // 先建 AI 建议的阶段成果（跳过标了「不要」的），把 ref 换成真正的 id
         const refMap = {}, ocItems = []; let fin = outcomesOf(c.goalId).some(x => x.isFinal), ord = outcomesOf(c.goalId).length;
         (o.new_outcomes||[]).filter(x => x && x.name && !x.skip).forEach(x => {
