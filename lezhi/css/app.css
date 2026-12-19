@@ -361,3 +361,31 @@ table.words td.hl{background:var(--olive-l);color:var(--olive-d);font-weight:700
 
 .btn-row.three{display:grid;grid-template-columns:repeat(3,1fr)}
 .btn-row.three .btn{font-size:.92rem}
+
+/* ---------- 阶段 5 弹唱空间 · 迷你播放器 ---------- */
+.song-chip{margin-top:8px;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid #DCD6EA;background:#fff;color:var(--olive-d);font-weight:600;font-size:.9rem}
+.wk.hl{background:#E6DAFB} .bk.hl{background:#7C4DDB}
+.wk.hl span{color:var(--olive-d);font-weight:700}
+.chord-card{text-align:center}
+.cc-top{display:flex;justify-content:space-between}
+.cc-now b{display:block;font-size:2.6rem;line-height:1.2;color:var(--olive-d);margin-top:4px}
+.cc-now small{color:var(--ink-3);font-size:.9rem}
+.cc-lyric{min-height:1.6em;margin:10px 0 2px;font-size:1.1rem;font-weight:600}
+.cc-next{min-height:1.4em}
+.cchips{display:flex;flex-wrap:wrap;gap:6px;text-align:left}
+.cchip{min-width:52px;min-height:40px;padding:0 10px;border-radius:12px;border:1px solid #DCD6EA;background:#fff;font-weight:600}
+.cchip.on{background:var(--olive);border-color:var(--olive);color:#fff}
+.key-sel{font-size:.9rem;min-height:38px;border:1px solid #DCD6EA;border-radius:10px;padding:0 8px;background:#fff}
+.chord-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.cbtn{min-height:64px;border:1px solid #DCD6EA;border-radius:14px;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.cbtn b{font-size:1.15rem} .cbtn small{font-size:.72rem;color:var(--ink-3)}
+.cbtn.on{background:var(--olive-l);border-color:var(--olive)}
+.mini{position:fixed;left:10px;right:10px;bottom:calc(var(--tab-h) + 8px + env(safe-area-inset-bottom));z-index:29;display:flex;align-items:center;gap:12px;padding:10px 12px;background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:0 6px 20px rgba(40,30,70,.14);max-width:620px;margin:0 auto}
+.mini .grow{flex:1;min-width:0}
+.mini-t{font-weight:600;font-size:.92rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mini-bar{height:4px;border-radius:2px;background:#EFEDF4;margin:6px 0 2px;overflow:hidden}.mini-bar i{display:block;height:100%;width:0;background:var(--olive)}
+.mini small{font-size:.72rem;color:var(--ink-3)}
+.mini-x{flex:none;width:40px;height:40px;border:0;background:none;font-size:1.5rem;color:var(--ink-3)}
+body.has-mini main{padding-bottom:calc(var(--tab-h) + 110px + env(safe-area-inset-bottom))}
+body.has-mini .toast{bottom:calc(var(--tab-h) + 96px + env(safe-area-inset-bottom))}
+.opt.col{flex-direction:column;align-items:stretch;gap:8px}.opt.col .seg{width:100%}.opt.col .seg button{flex:1;padding:0 4px}

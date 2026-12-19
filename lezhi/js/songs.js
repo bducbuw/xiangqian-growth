@@ -330,7 +330,6 @@ async function renderSongDetail(v) {
       <div class="muted">资料完整度 ${n}/${cp.length}</div>
       <div class="bar"><i style="width:${n / cp.length * 100}%"></i></div>
       <div class="complete">${cp.map(x => `<div class="cp ${x.ok ? 'y' : 'n'}"><span class="mk">${x.ok ? '✓' : '+'}</span><div style="flex:1"><b>${x.name}${x.ok ? '' : '（未添加）'}</b><small>${x.ok ? x.gives : '补上后' + x.gives.replace(/^可以/, '就可以')}</small></div>${x.ok ? '' : `<button class="mini-btn" data-fill="${x.k}">补充</button>`}</div>`).join('')}
-        <div class="cp n"><span class="mk">♪</span><div style="flex:1"><b>钢琴旋律示范</b><small>需要人工确认过的旋律数据，这首歌暂未开放</small></div></div>
       </div>
       ${s.link ? `<div style="margin-top:12px"><a class="mini-btn" style="display:inline-grid;place-items:center" href="${esc(s.link)}" target="_blank" rel="noopener">打开歌曲链接 ↗</a></div>` : ''}
     </div>
@@ -369,7 +368,7 @@ async function renderSongDetail(v) {
   $('editBtn').onclick = () => location.hash = '#/song-edit/' + encodeURIComponent(s.id);
   v.querySelectorAll('[data-fill]').forEach(b => b.onclick = () => location.hash = '#/song-edit/' + encodeURIComponent(s.id) + '?focus=' + ({ lyrics: 'lyrics', audio: 'audio', chords: 'chords', key: 'key', sheet: 'sheet' }[b.dataset.fill]));
   $('learnBtn').onclick = () => { location.hash = '#/learn/' + encodeURIComponent(s.id); };
-  $('playAlongBtn').onclick = () => openSheet(`<h3>弹唱学习</h3><p>虚拟钢琴、和弦和节拍器在阶段 5 完成。${s.chords ? '' : '先在「编辑」里补上和弦，到时就能直接用。'}</p><button class="btn btn-primary btn-block" data-close>知道了</button>`);
+  $('playAlongBtn').onclick = () => { location.hash = '#/piano?song=' + encodeURIComponent(s.id); };
   if ($('lyricsMore')) { const box = $('lyricsBox'); if (box.scrollHeight <= 262) { $('lyricsMore').hidden = true; box.classList.add('open'); } $('lyricsMore').onclick = () => { box.classList.toggle('open'); $('lyricsMore').textContent = box.classList.contains('open') ? '收起' : '展开全部'; }; }
   if ($('sheetView')) {
     const cells = [];
@@ -419,9 +418,7 @@ async function renderSongDetail(v) {
   // 作品
   if (works.length) {
     $('workList').innerHTML = works.slice(0, 20).map(w => `<div class="item"><button class="play-round" data-wp="${w.id}" aria-label="播放">${ICON.play}</button><div class="grow">${esc(w.title || '我的演唱')}<span class="when">${w.lineText ? '「' + esc(w.lineText) + '」 · ' : ''}${fmtDur(w.dur)} · ${fmtWhen(w.createdAt)}${w.note ? ' · ' + esc(w.note) : ''}</span></div></div>`).join('');
-    let wa = null; const wstop = () => { if (wa) { wa.pause(); URL.revokeObjectURL(wa.src); wa = null; } $('workList').querySelectorAll('[data-wp]').forEach(b => b.innerHTML = ICON.play); };
-    Sound.onStop(wstop);
-    $('workList').querySelectorAll('[data-wp]').forEach(b => b.onclick = () => { const on = wa && wa._id === b.dataset.wp; Sound.stopAll(); wstop(); if (on) return; const w = works.find(x => x.id === b.dataset.wp); if (!w || !w.blob) { toast('这段录音的音频不在本机'); return; } wa = Sound.track(new Audio(URL.createObjectURL(w.blob))); wa._id = w.id; b.innerHTML = ICON.pause; wa.onended = wstop; wa.play().catch(() => { wstop(); toast('无法播放'); }); });
+    $('workList').querySelectorAll('[data-wp]').forEach(b => b.onclick = () => { const w = works.find(x => x.id === b.dataset.wp); Mini.play(w && w.blob, (w.title || '我的演唱') + ' ·《' + s.title + '》'); });
   }
 
   // 删除 → 回收站

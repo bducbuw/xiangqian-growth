@@ -69,9 +69,9 @@ const Sound = {
   els: new Set(), stops: new Set(),
   track(el) { this.els.add(el); return el; },
   onStop(fn) { this.stops.add(fn); return () => this.stops.delete(fn); },
-  stopAll() {
+  stopAll(reason) {
     this.els.forEach(el => { try { el.pause(); } catch (e) {} });
-    this.stops.forEach(fn => { try { fn(); } catch (e) {} });
+    this.stops.forEach(fn => { try { fn(reason); } catch (e) {} });
   }
 };
 document.addEventListener('visibilitychange', () => { if (document.hidden) Sound.stopAll(); });

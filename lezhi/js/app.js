@@ -1,5 +1,5 @@
 /* 乐知 V1.0 · 主程序（阶段 0 设备检测 + 阶段 1 首页） */
-const APP_VER = '0.7';
+const APP_VER = '0.8';
 const view = document.getElementById('view');
 
 /* ---------- 通用 ---------- */
@@ -15,6 +15,31 @@ function openSheet(html, onMount) {
 }
 function closeSheet() { const w = document.getElementById('sheet'); if (window._onSheetClose) { const f = window._onSheetClose; window._onSheetClose = null; try { f(); } catch (e) {} } w.hidden = true; w.innerHTML = ''; }
 function sheetText(title, text) { openSheet(`<h3>${esc(title)}</h3><p>长按下面的文字可以全选复制。</p><textarea style="width:100%;min-height:220px;border:1px solid var(--line);border-radius:12px;padding:12px;background:#fff" readonly>${esc(text)}</textarea><button class="btn btn-ghost btn-block" data-close style="margin-top:12px">关闭</button>`); }
+
+/* 迷你播放器：播放作品录音时出现，切换页面也不停；离开 App 或锁屏时停止 */
+const Mini = {
+  a: null, url: null, title: '',
+  play(blob, title) {
+    Sound.stopAll(); this.stop();
+    if (!blob) { toast('这段录音的音频不在本机'); return; }
+    this.url = URL.createObjectURL(blob); this.a = new Audio(this.url); this.title = title || '我的演唱';
+    this.a.onended = () => this.stop(); this.a.ontimeupdate = () => this.paint(); this.a.onplay = this.a.onpause = () => this.paint();
+    this.a.play().catch(() => { toast('无法播放这段录音'); this.stop(); });
+    this.paint();
+  },
+  toggle() { if (!this.a) return; if (this.a.paused) this.a.play(); else this.a.pause(); },
+  stop() { if (this.a) { this.a.pause(); URL.revokeObjectURL(this.url); } this.a = null; this.paint(); },
+  paint() {
+    const el = document.getElementById('mini'); if (!el) return;
+    if (!this.a) { el.hidden = true; document.body.classList.remove('has-mini'); return; }
+    el.hidden = false; document.body.classList.add('has-mini');
+    document.getElementById('miniT').textContent = this.title;
+    document.getElementById('miniPlay').innerHTML = this.a.paused ? ICON.play : ICON.pause;
+    const d = this.a.duration; document.getElementById('miniBar').style.width = (isFinite(d) && d ? this.a.currentTime / d * 100 : 0) + '%';
+    document.getElementById('miniTime').textContent = fmtDur(this.a.currentTime) + (isFinite(d) ? ' / ' + fmtDur(d) : '');
+  }
+};
+Sound.onStop(r => { if (r !== 'route') Mini.stop(); });
 
 /* 三档文字大小 */
 function applyFontSize() { document.documentElement.dataset.fs = LS.get('fontSize', 'm'); }
@@ -32,7 +57,7 @@ const ICON = {
 };
 
 /* ---------- 路由 ---------- */
-const ROUTES = { home: renderHome, courses: renderCourses, songs: renderSongs, song: renderSongDetail, 'song-edit': renderSongEdit, learn: renderLearn, me: renderMe, check: renderCheck, ai: renderAI, 'ai-new': renderAINew, 'ai-rec': renderAIRec, 'ai-import': renderAIImport, piano: renderSoon('弹唱空间', '虚拟钢琴、和弦与节拍器', '阶段 5', 'piano', 'cham'), practice: renderPractice, lesson: renderLesson };
+const ROUTES = { home: renderHome, courses: renderCourses, songs: renderSongs, song: renderSongDetail, 'song-edit': renderSongEdit, learn: renderLearn, me: renderMe, check: renderCheck, ai: renderAI, 'ai-new': renderAINew, 'ai-rec': renderAIRec, 'ai-import': renderAIImport, piano: renderPiano, practice: renderPractice, lesson: renderLesson };
 const TAB_OF = { home: 'home', courses: 'courses', songs: 'songs', song: 'songs', 'song-edit': 'songs', learn: 'songs', me: 'me', check: 'me', ai: 'home', 'ai-new': 'home', 'ai-rec': 'home', 'ai-import': 'home', piano: 'home', practice: 'home', lesson: 'courses' };
 const TITLE_OF = { home: '乐知', courses: '基础课', songs: '我的歌曲', song: '歌曲详情', 'song-edit': '歌曲资料', learn: '歌曲学习', me: '我的', check: '设备检测', ai: 'AI 乐知', 'ai-new': 'AI 乐知', 'ai-rec': 'AI 乐知', 'ai-import': 'AI 乐知', piano: '弹唱空间', practice: '随心练习', lesson: '基础课程' };
 let current = null;
@@ -49,7 +74,7 @@ function route() {
   document.getElementById('aiBtn').hidden = name.startsWith('ai');
   if (window._lessonStop) { try { window._lessonStop(); } catch (e) {} window._lessonStop = null; }
   if (window._leave) { const f = window._leave; window._leave = null; try { f(); } catch (e) {} }
-  closeSheet(); Sound.stopAll(); freeURLs();
+  closeSheet(); Sound.stopAll('route'); freeURLs();
   view.innerHTML = '';
   window.scrollTo(0, 0);
   fn(view);
@@ -57,6 +82,8 @@ function route() {
 window.addEventListener('hashchange', route);
 window.addEventListener('scroll', () => document.querySelector('.topbar').classList.toggle('scrolled', scrollY > 4), { passive: true });
 document.getElementById('aiBtn').onclick = () => { location.hash = '#/ai'; };
+document.getElementById('miniPlay').onclick = () => Mini.toggle();
+document.getElementById('miniX').onclick = () => Mini.stop();
 
 /* ---------- 首页 ---------- */
 function greeting() { const h = new Date().getHours(); return h < 5 ? '夜深了' : h < 11 ? '早上好' : h < 13 ? '中午好' : h < 18 ? '下午好' : '晚上好'; }
@@ -132,20 +159,8 @@ async function renderRecentWorks(box) {
       <button class="play-round" aria-label="播放">${ICON.play}</button>
       <div class="grow"><div class="t">${esc(w.title || w.songTitle || '我的演唱')}</div><div class="d">${esc(w.songTitle ? '《' + w.songTitle + '》' : '')} ${fmtDur(w.dur)} · ${fmtWhen(w.createdAt)}</div></div>
     </div>`).join('')}</div>`;
-  let audio = null, playingId = null;
-  const stop = () => { if (audio) { audio.pause(); URL.revokeObjectURL(audio.src); audio = null; } box.querySelectorAll('.play-round').forEach(b => b.innerHTML = ICON.play); playingId = null; };
-  if (window._worksUnsub) window._worksUnsub();
-  window._worksUnsub = Sound.onStop(stop);
   box.querySelectorAll('.row').forEach(row => {
-    row.querySelector('.play-round').onclick = () => {
-      const id = row.dataset.id; const w = works.find(x => x.id === id);
-      if (playingId === id) { stop(); return; }
-      Sound.stopAll(); stop();
-      if (!w || !w.blob) { toast('这段录音的音频不在本机'); return; }
-      audio = Sound.track(new Audio(URL.createObjectURL(w.blob))); playingId = id;
-      row.querySelector('.play-round').innerHTML = ICON.pause;
-      audio.onended = stop; audio.play().catch(() => { stop(); toast('无法播放这段录音'); });
-    };
+    row.querySelector('.play-round').onclick = () => { const w = works.find(x => x.id === row.dataset.id); Mini.play(w && w.blob, (w.title || '我的演唱') + (w.songTitle ? ' ·《' + w.songTitle + '》' : '')); };
   });
 }
 

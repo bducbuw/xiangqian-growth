@@ -6,10 +6,10 @@
 <meta name="theme-color" content="#FFFFFF">
 <meta name="description" content="乐知 · AI 辅助唱歌学习">
 <title>乐知</title>
-<link rel="manifest" href="manifest.webmanifest?v=12">
+<link rel="manifest" href="manifest.webmanifest?v=13">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="css/app.css?v=12">
+<link rel="stylesheet" href="css/app.css?v=13">
 </head>
 <body>
 <div id="app">
@@ -18,6 +18,7 @@
     <button class="ai-pill" id="aiBtn" aria-label="打开 AI 乐知"><span class="ai-dot"></span>AI 乐知</button>
   </header>
   <main id="view" tabindex="-1"></main>
+  <div class="mini" id="mini" hidden><button class="play-round" id="miniPlay" aria-label="播放/暂停"></button><div class="grow"><div class="mini-t" id="miniT"></div><div class="mini-bar"><i id="miniBar"></i></div><small id="miniTime"></small></div><button class="mini-x" id="miniX" aria-label="关闭">×</button></div>
   <nav class="tabbar" id="tabbar">
     <a href="#/home" data-tab="home"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>首页</span></a>
     <a href="#/courses" data-tab="courses"><svg viewBox="0 0 24 24"><path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H11v17H5.5A1.5 1.5 0 0 1 4 18.5zM13 3h5.5A1.5 1.5 0 0 1 20 4.5v14a1.5 1.5 0 0 1-1.5 1.5H13z"/></svg><span>基础课</span></a>
@@ -27,15 +28,16 @@
   <div id="toast" class="toast" role="status"></div>
   <div id="sheet" class="sheet-wrap" hidden></div>
 </div>
-<script src="js/store.js?v=12"></script>
-<script src="js/check.js?v=12"></script>
-<script src="js/compress.js?v=12"></script>
-<script src="js/songs.js?v=12"></script>
-<script src="js/ai.js?v=12"></script>
-<script src="js/learn.js?v=12"></script>
-<script src="js/audio.js?v=12"></script>
-<script src="js/courses.js?v=12"></script>
-<script src="js/practice.js?v=12"></script>
-<script src="js/app.js?v=12"></script>
+<script src="js/store.js?v=13"></script>
+<script src="js/check.js?v=13"></script>
+<script src="js/compress.js?v=13"></script>
+<script src="js/songs.js?v=13"></script>
+<script src="js/ai.js?v=13"></script>
+<script src="js/learn.js?v=13"></script>
+<script src="js/audio.js?v=13"></script>
+<script src="js/courses.js?v=13"></script>
+<script src="js/practice.js?v=13"></script>
+<script src="js/piano.js?v=13"></script>
+<script src="js/app.js?v=13"></script>
 </body>
 </html>

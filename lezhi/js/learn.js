@@ -104,7 +104,7 @@ async function renderLearn(v) {
   function playSeg(i, opt = {}) {
     if (!audioReady()) return false;
     const bd = segBounds(i, opt.starts); if (!bd) { needAlign(); return false; }
-    stopPlay(); stopTake(); markStart();
+    stopPlay(); stopTake(); markStart(); Mini.stop();
     P.mode = 'seg'; P.i = i; [P.start, P.end] = bd; P.segLoop = opt.loop ?? P.loop; P.onDone = opt.onDone || null;
     au.playbackRate = P.rate; au.currentTime = P.start;
     au.play().catch(e => { toast('播放失败：' + (e.message || e)); stopPlay(); });
@@ -113,7 +113,7 @@ async function renderLearn(v) {
   }
   function playFull(from, onDone) {
     if (!audioReady()) return;
-    stopPlay(); stopTake(); markStart();
+    stopPlay(); stopTake(); markStart(); Mini.stop();
     P.mode = 'full'; P.onDone = onDone || null; au.playbackRate = P.rate;
     if (from != null) au.currentTime = from;
     au.play().catch(e => { toast('播放失败：' + (e.message || e)); stopPlay(); });
@@ -136,6 +136,7 @@ async function renderLearn(v) {
     if (!navigator.mediaDevices || !window.MediaRecorder) { toast('这个浏览器不支持录音'); return; }
     if (Rec.take) { toast('先处理刚才的录音：保存或删除'); return; }
     if (ctx.mode === 'acc' && !audioReady()) return;
+    Mini.stop();
     if (ctx.mode === 'acc' && ctx.kind === 'line' && !segBounds(ctx.i)) { needAlign(); return; }
     stopPlay(); stopTake();
     try { Rec.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
@@ -350,8 +351,8 @@ async function renderLearn(v) {
       </div>
       <div class="card"><h3 class="ct">听</h3>
         ${!au ? `<p class="muted" style="margin:0 0 10px">还没有原唱音频，上传后可以单句听、跟唱。</p><a class="btn btn-soft" href="#/song-edit/${encodeURIComponent(s.id)}?focus=audio">上传原唱</a>`
-        : !T ? `<p class="muted" style="margin:0 0 10px">${timingStale ? '歌词改过了，原来对好的时间不能用了，需要重新对一遍。' : '单句播放需要先给每句对上时间：跟着原唱听一遍，每句开始时点一下。'}</p><div class="btn-row" style="margin-top:0"><button class="btn btn-primary" id="alignBtn">开始对齐</button><button class="btn btn-ghost" id="pianoBtn">钢琴示范</button></div>`
-        : `<div class="btn-row" style="margin-top:0"><button class="btn btn-primary" id="playLine">${ICON.play.replace('<svg', '<svg class="bi"')} 听原唱</button><button class="btn btn-ghost" id="pianoBtn">钢琴示范</button></div>
+        : !T ? `<p class="muted" style="margin:0 0 10px">${timingStale ? '歌词改过了，原来对好的时间不能用了，需要重新对一遍。' : '单句播放需要先给每句对上时间：跟着原唱听一遍，每句开始时点一下。'}</p><div class="btn-row" style="margin-top:0"><button class="btn btn-primary" id="alignBtn">开始对齐</button></div>`
+        : `<div class="btn-row" style="margin-top:0"><button class="btn btn-primary" id="playLine">${ICON.play.replace('<svg', '<svg class="bi"')} 听原唱</button></div>
           <div class="opt"><span>单句循环</span><button class="switch ${P.loop ? 'on' : ''}" id="loopSw" aria-label="单句循环"><i></i></button></div>
           ${rateHTML()}${volHTML()}
           <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">${T.starts[cur] == null ? '<span class="note" style="margin:0">这一句还没对上时间。</span>' : ''}<button class="mini-btn" id="nudgeBtn">这句时间不准？</button><button class="mini-btn" id="alignBtn">重新对齐</button></div>`}
@@ -370,7 +371,6 @@ async function renderLearn(v) {
     $('prevLine').onclick = () => { if (Rec.r) return toast('先停止录音'); go('line', cur - 1); };
     $('nextLine').onclick = () => { if (Rec.r) return toast('先停止录音'); go('line', cur + 1); };
     if ($('alignBtn')) $('alignBtn').onclick = alignSheet;
-    if ($('pianoBtn')) $('pianoBtn').onclick = () => openSheet(`<h3>钢琴示范</h3><p>钢琴示范要用到这首歌人工确认过的旋律音符，乐知不会凭空生成。这部分和虚拟钢琴一起在弹唱空间阶段开放，现在可以先听原唱。</p><button class="btn btn-primary btn-block" data-close>知道了</button>`);
     if ($('playLine')) {
       P.paint = () => { const b = $('playLine'); if (b) b.innerHTML = (P.mode === 'seg' ? ICON.pause.replace('<svg', '<svg class="bi"') + ' 停止' : ICON.play.replace('<svg', '<svg class="bi"') + ' 听原唱'); };
       $('playLine').onclick = () => { if (P.mode === 'seg') stopPlay(); else playSeg(cur); };
