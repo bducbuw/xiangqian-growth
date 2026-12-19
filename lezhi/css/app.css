@@ -393,7 +393,7 @@ body.has-mini .toast{bottom:calc(var(--tab-h) + 96px + env(safe-area-inset-botto
 /* ---------- 横屏钢琴舞台 ---------- */
 body.stage-mode .topbar,body.stage-mode .tabbar{display:none}
 body.stage-mode main{max-width:none;padding:0}
-.stage{display:flex;flex-direction:column;height:100vh;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);background:#fff;user-select:none;-webkit-user-select:none}
+.pstage{display:flex;flex-direction:column;height:100vh;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);background:#fff;user-select:none;-webkit-user-select:none}
 .st-bar{display:flex;align-items:center;gap:8px;padding:8px 10px;flex:none;border-bottom:1px solid var(--line)}
 .st-btn{flex:none;width:44px;height:44px;border:0;border-radius:12px;background:var(--champagne-2);font-size:1.4rem;color:var(--ink);display:grid;place-items:center}
 .st-btn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
@@ -415,7 +415,7 @@ body.stage-mode main{max-width:none;padding:0}
 .st-foot button{height:40px;padding:0 12px;border-radius:999px;border:1px solid #DCD6EA;background:#fff;font-weight:600;font-size:.88rem}
 .st-foot .grow{flex:1}
 .st-rotate{display:none}
-@media (orientation:portrait){.stage{display:none}.st-rotate{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:100vh;min-height:100dvh;padding:24px 32px;text-align:center}
+@media (orientation:portrait){.pstage{display:none}.st-rotate{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:100vh;min-height:100dvh;padding:24px 32px;text-align:center}
 .st-rotate svg{width:72px;height:72px;fill:var(--olive-l);stroke:var(--olive);stroke-width:1.6;stroke-linecap:round;animation:rot 2.4s ease-in-out infinite}
 .st-rotate h2{margin:8px 0 0;font-size:1.25rem}.st-rotate p{margin:0 0 8px;color:var(--ink-3);line-height:1.7}.st-rotate .btn{width:220px}}
 @keyframes rot{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
@@ -445,10 +445,11 @@ body.stage-mode .toast{bottom:24px}
 .bk-sum div{background:var(--champagne-2);border-radius:12px;padding:10px 6px;text-align:center}
 .bk-sum b{display:block;font-size:1.1rem}.bk-sum span{font-size:.78rem;color:var(--ink-3)}
 
-#view{overflow-wrap:anywhere}
+#view h1,#view h2,#view h3,#view .t,#view .d,#view .ls{overflow-wrap:anywhere}
 .help details{border-bottom:1px solid #F1F0F5;padding:4px 0}
 .help details:last-child{border-bottom:0}
 .help summary{min-height:52px;display:flex;align-items:center;font-weight:600;cursor:pointer;list-style:none}
 .help summary::after{content:'›';margin-left:auto;color:var(--ink-3);transition:transform .15s}
 .help details[open] summary::after{transform:rotate(90deg)}
 .help p{margin:0 0 14px;line-height:1.85;color:var(--ink-2)}
+.learn-tabs button{white-space:nowrap;padding:0 2px;font-size:.86em;min-width:0}

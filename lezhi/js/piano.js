@@ -23,7 +23,7 @@ async function renderPiano(v) {
   document.body.classList.add('stage-mode');
   const PANES = [['chords', '和弦', hasSong ? '这首歌的全部和弦，点哪个跳到哪个' : '按调选常用和弦'], ['acc', '伴奏与节拍器', '速度、拍号、伴奏方式'], ['vol', '音量与音色', '钢琴、节拍器分开调'], ['rec', '弹唱录音', '录下来回放、保存'], ['song', '换一首歌', song ? '现在：《' + song.title + '》' : '不选歌就是自由弹']];
   v.innerHTML = `
-  <div class="stage">
+  <div class="pstage">
     <div class="st-bar">
       <button class="st-btn" id="stBack" aria-label="返回">‹</button>
       <div class="st-chord">
