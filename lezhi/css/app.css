@@ -288,3 +288,11 @@ ul.tight{margin:6px 0 0;padding-left:1.2em;line-height:1.7}
 .sum-grid div{background:var(--champagne-2);border-radius:14px;padding:12px 4px}
 .sum-grid b{display:block;font-size:1.2rem;color:var(--olive-d)}
 .sum-grid small{color:var(--ink-3);font-size:.78rem}
+.plan-bar{background:linear-gradient(140deg,#FFFFFF 0%,#F6F1FE 100%);padding:14px 16px}
+.pb-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.pb-how{margin:6px 0 0;color:var(--ink-2);font-size:.92rem;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
+.pb-how.open{display:block}
+.remind{margin-top:10px;padding:10px 12px;border-radius:12px;background:#FFF8EA;color:#8A5F1E;font-size:.88rem;text-align:left;line-height:1.6}
+.guide .g-how{margin:0 0 6px;font-size:1rem;line-height:1.7}
+.g-row{display:flex;gap:10px;padding:6px 0;border-top:1px solid #F1F0F5;font-size:.92rem;line-height:1.6}
+.g-row span{flex:none;color:var(--olive-d);font-weight:700;width:2.4em}

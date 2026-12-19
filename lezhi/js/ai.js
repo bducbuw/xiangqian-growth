@@ -2,6 +2,7 @@
 const AI_TASKS = {
   song_analysis: { name: '歌曲资料分析', desc: '调性、段落结构、难点句子、情感和听歌重点', needSong: true, icon: 'ai' },
   study_plan: { name: '学习方案生成', desc: '按你的情况，把这首歌拆成几步来学', needSong: true, icon: 'course' },
+  line_guide: { name: '逐句讲解', desc: '每一句怎么唱、在哪换气、哪个字要注意', needSong: true, icon: 'mic' },
   qa: { name: '唱歌问题解答', desc: '气息、高音、音准、咬字……想问什么都行', needSong: false, icon: 'mic' }
 };
 const AI_STATUS = { waiting: '等待结果', imported: '已导入', dropped: '已放弃' };
@@ -12,6 +13,12 @@ const AIRec = {
   put(r) { r.updatedAt = nowISO(); return DB.put('ai', r); }
 };
 
+/* 句号列表压缩成区间：1,2,3,5 → 1–3、5 */
+function fmtLines(ls) {
+  const a = [...new Set((ls || []).map(Number).filter(Number.isFinite))].sort((x, y) => x - y), out = [];
+  for (let i = 0; i < a.length; i++) { let j = i; while (j + 1 < a.length && a[j + 1] === a[j] + 1) j++; out.push(j - i >= 2 ? a[i] + '–' + a[j] : j > i ? a[i] + '、' + a[j] : '' + a[i]); i = j; }
+  return out.join('、');
+}
 function numberedLyrics(lyrics) {
   const out = []; let n = 0, para = 1;
   const blocks = (lyrics || '').trim().split(/\n\s*\n/);
@@ -51,6 +58,7 @@ function buildPrompt(task, song, opt) {
   if (opt.withMine && prof.aiBackground) ctx.用户背景 = prof.aiBackground;
   if (opt.extra) ctx.这次的补充要求 = opt.extra;
   if (task === 'qa') ctx.用户的问题 = opt.question;
+  if (opt.lineNo && song) { const nl = songLines(song); const L = nl[opt.lineNo - 1]; if (L) ctx.问题针对的句子 = `第 ${opt.lineNo} 句：${L.t}` + (nl[opt.lineNo - 2] ? `（上一句：${nl[opt.lineNo - 2].t}）` : '') + (nl[opt.lineNo] ? `（下一句：${nl[opt.lineNo].t}）` : ''); }
   if (task === 'summary' && opt.dataSummary) ctx.学习数据 = opt.dataSummary;
 
   let goal, schema;
@@ -80,6 +88,14 @@ function buildPrompt(task, song, opt) {
       daily_minutes: 20,
       cautions: ['需要注意的地方，比如保护嗓子'],
       uncertain: ['你不确定的内容']
+    };
+  } else if (task === 'line_guide') {
+    goal = '请逐句讲解这首歌怎么唱：每一句都要有，说清这句怎么唱（气息、力度、情绪、咬字）、在哪里换气、哪个字或词要特别注意，外语或方言词给出发音提示。重复出现的句子可以写「同第 N 句」再补充不同之处。语言简短具体，像老师在旁边提醒。';
+    schema = {
+      lezhi: 'line_guide', v: 1, request_id: reqId,
+      general: '整首歌的演唱要点，两三句话',
+      lines: [{ line: 1, how: '这一句怎么唱，一两句话', breath: '在哪里换气，如「句首吸气」「“深”字后偷气」，没有就写空字符串', focus: '要注意的字或词和原因，没有就写空字符串', pronounce: '外语或方言词的发音提示，没有就写空字符串', level: '易/中/难 选一个', uncertain: false }],
+      uncertain: ['你不确定的内容，逐条写']
     };
   } else if (task === 'summary') {
     goal = '请根据下面整理的学习数据，总结用户最近的学习情况：做得好的地方、反复出现的重点难点（如换气、高音、节奏）、可以优先练什么，并给出温和的下一步建议。只依据数据，不要猜测没有记录的练习，不打分。';
@@ -194,13 +210,15 @@ async function renderAINew(v) {
   const T = AI_TASKS[task]; if (!T) { location.replace('#/ai'); return; }
   const songs = (await Songs.all()).sort((a, b) => (b.lastOpenAt || b.updatedAt || '').localeCompare(a.lastOpenAt || a.updatedAt || ''));
   const pre = q.get('song') || (songs[0] && songs[0].id) || '';
+  const lineNo = +q.get('line') || 0, lineSong = lineNo ? songs.find(x => x.id === pre) : null;
   if (T.needSong && !songs.length) {
     v.innerHTML = `<div class="hello"><h1>${T.name}</h1></div><div class="empty"><b>先添加一首歌</b>这个任务需要一首歌的资料。</div><a class="btn btn-primary btn-block" href="#/song-edit/new" style="margin-top:14px">添加歌曲</a>`; return;
   }
   v.innerHTML = `
     <div class="hello"><h1>${T.name}</h1><p>${T.desc}</p></div>
     ${task === 'summary' ? `<div class="field"><label>总结的时间范围</label><select id="aDays"><option value="7">最近 7 天</option><option value="30" selected>最近 30 天</option><option value="90">最近 90 天</option><option value="0">全部</option></select><p class="note">不选歌曲就总结全部歌曲；选了就只总结那一首。</p></div>` : ''}
-    ${task === 'qa' ? `<div class="field"><label>你的问题 <span class="req">*</span></label><textarea id="aQ" style="min-height:110px" placeholder="例如：唱高音时嗓子发紧怎么办？"></textarea></div>` : ''}
+    ${task === 'qa' && lineNo && lineSong ? `<div class="card" style="background:var(--champagne-2);margin-bottom:12px"><div class="muted">针对《${esc(lineSong.title)}》第 ${lineNo} 句</div><b>${esc((songLines(lineSong)[lineNo - 1] || {}).t || '')}</b></div>` : ''}
+    ${task === 'qa' ? `<div class="field"><label>你的问题 <span class="req">*</span></label><textarea id="aQ" style="min-height:110px" placeholder="${lineNo ? '例如：这句的高音总是上不去，怎么唱更轻松？' : '例如：唱高音时嗓子发紧怎么办？'}"></textarea></div>` : ''}
     <div class="field"><label>${T.needSong ? '选择歌曲 <span class="req">*</span>' : '关联歌曲<small>选填，问题和某首歌有关时选</small>'}</label>
       <select id="aSong">${T.needSong ? '' : '<option value="">不关联歌曲</option>'}${songs.map(s => `<option value="${s.id}" ${s.id === pre && (T.needSong || q.get('song')) ? 'selected' : ''}>${esc(s.title)}${s.artist ? ' - ' + esc(s.artist) : ''}</option>`).join('')}</select>
       <div id="songHint" class="note"></div></div>
@@ -227,8 +245,10 @@ async function renderAINew(v) {
     const notes = song ? (await DB.all('notes')).filter(n => n.songId === song.id && !n.deleted).map(n => n.text) : [];
     const dataSummary = task === 'summary' ? await buildDataSummary(songId, $('aDays') ? +$('aDays').value : 30) : null;
     const reqId = 'LZ' + Date.now().toString(36).toUpperCase();
-    const prompt = buildPrompt(task, song, { reqId, withLyrics: $('aLyr').checked, withMine: $('aMine').checked, extra: $('aExtra').value.trim(), question, notes, dataSummary });
-    await AIRec.put({ id: reqId, task, songId: songId || null, question, prompt, status: 'waiting', createdAt: nowISO() });
+    if (task === 'line_guide' && !(song && song.lyrics && song.lyrics.trim())) { toast('这首歌还没有歌词，先补歌词才能逐句讲解'); return; }
+    const ln = lineSong && song && song.id === lineSong.id ? lineNo : 0;
+    const prompt = buildPrompt(task, song, { reqId, withLyrics: task === 'line_guide' || $('aLyr').checked, withMine: $('aMine').checked, extra: $('aExtra').value.trim(), question, notes, dataSummary, lineNo: ln });
+    await AIRec.put({ id: reqId, task, songId: songId || null, question, lineNo: ln || null, prompt, status: 'waiting', createdAt: nowISO() });
     location.replace('#/ai-rec/' + reqId + '?new=1');
   };
 }
@@ -304,10 +324,21 @@ function previewAndImport(box, r, song, obj) {
     const steps = arr(obj.steps).filter(s => str(s.title));
     if (!steps.length) warn.push('没有找到学习步骤');
     html = `<div class="card"><h3 class="ct">学习方案</h3>${str(obj.summary) ? `<p style="margin:0 0 8px">${esc(str(obj.summary))}</p>` : ''}${obj.daily_minutes ? `<p class="muted" style="margin:0 0 6px">建议每天约 ${+obj.daily_minutes || esc(str(obj.daily_minutes))} 分钟</p>` : ''}
-      ${steps.map((s, i) => `<div class="item"><span class="chip practicing" style="flex:none">${i + 1}</span><div class="grow"><b>${esc(str(s.title))}</b>${str(s.stage) ? ` <span class="chip">${esc(str(s.stage))}</span>` : ''}<span class="when">${arr(s.lines).filter(lineOk).length ? '第 ' + arr(s.lines).filter(lineOk).join('、') + ' 句 · ' : ''}${s.minutes ? (+s.minutes || '') + ' 分钟 · ' : ''}${esc(str(s.how))}</span></div></div>`).join('')}
+      ${steps.map((s, i) => `<div class="item"><span class="chip practicing" style="flex:none">${i + 1}</span><div class="grow"><b>${esc(str(s.title))}</b>${str(s.stage) ? ` <span class="chip">${esc(str(s.stage))}</span>` : ''}<span class="when">${arr(s.lines).filter(lineOk).length ? '第 ' + fmtLines(arr(s.lines).filter(lineOk)) + ' 句 · ' : ''}${s.minutes ? (+s.minutes || '') + ' 分钟 · ' : ''}${esc(str(s.how))}</span></div></div>`).join('')}
       ${arr(obj.cautions).map(c => `<p class="note">⚠ ${esc(str(c))}</p>`).join('')}</div>
       ${song && song.aiPlan ? '<p class="note">导入后会替换这首歌原来的学习方案。</p>' : ''}`;
     obj._steps = steps;
+  } else if (r.task === 'line_guide') {
+    const all = arr(obj.lines).filter(x => str(x.how));
+    const ok = all.filter(x => lineOk(x.line));
+    if (all.length > ok.length) warn.push((all.length - ok.length) + ' 句的编号不在歌词范围内，已跳过');
+    if (nLines && ok.length < nLines) warn.push(`歌词共 ${nLines} 句，AI 讲解了 ${ok.length} 句；没讲到的句子可以之后单独问 AI`);
+    if (!ok.length) warn.push('没有找到逐句讲解');
+    const nl = song ? songLines(song) : [];
+    html = `<div class="card"><h3 class="ct">逐句讲解 <span class="muted">${ok.length} 句</span></h3>${str(obj.general) ? `<p style="margin:0 0 8px">${esc(str(obj.general))}</p>` : ''}
+      ${ok.map(x => `<div class="item"><span class="chip practicing" style="flex:none">${+x.line}</span><div class="grow">${nl[+x.line - 1] ? `<b>${esc(nl[+x.line - 1].t)}</b>` : ''}${str(x.level) ? ` <span class="chip">${esc(str(x.level))}</span>` : ''}${unc(x) ? ' <span class="chip" style="background:#FBF1DC;color:#A0722C">不确定</span>' : ''}<span class="when" style="color:var(--ink-2)">${esc(str(x.how))}</span>${str(x.breath) ? `<span class="when">换气：${esc(str(x.breath))}</span>` : ''}${str(x.focus) ? `<span class="when">注意：${esc(str(x.focus))}</span>` : ''}${str(x.pronounce) ? `<span class="when">发音：${esc(str(x.pronounce))}</span>` : ''}</div></div>`).join('')}</div>
+      ${song && song.lineGuide ? '<p class="note">导入后会替换这首歌原来的逐句讲解。</p>' : ''}`;
+    obj._lg = ok;
   } else if (r.task === 'summary') {
     html = summaryHTML(obj);
     if (!str(obj.overview)) warn.push('AI 没有给出总结内容');
@@ -316,7 +347,7 @@ function previewAndImport(box, r, song, obj) {
       ${arr(obj.key_points).map(k => `<div class="item"><div class="grow">· ${esc(str(k))}</div></div>`).join('')}
       ${arr(obj.exercises).length ? `<h3 class="ct" style="margin-top:12px">小练习</h3>${arr(obj.exercises).map(e => `<div class="item"><div class="grow"><b>${esc(str(e.name))}</b>${e.minutes ? ' · ' + (+e.minutes || '') + ' 分钟' : ''}<span class="when">${esc(str(e.how))}</span></div></div>`).join('')}` : ''}
       ${str(obj.safety) ? `<p class="note">⚠ ${esc(str(obj.safety))}</p>` : ''}</div>
-      ${song ? `<label class="card" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="qaNote" style="width:24px;height:24px;accent-color:var(--olive)">同时存为《${esc(song.title)}》的歌曲笔记</label>` : ''}`;
+      ${song ? `<label class="card" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="qaNote" ${r.lineNo ? 'checked' : ''} style="width:24px;height:24px;accent-color:var(--olive)">${r.lineNo ? `同时存为第 ${r.lineNo} 句的笔记` : `同时存为《${esc(song.title)}》的歌曲笔记`}</label>` : ''}`;
     if (!str(obj.answer)) warn.push('AI 没有给出回答内容');
   }
   box.innerHTML = `${warn.length ? `<div class="card" style="background:#FFF8EA;border-color:#F2DDB0">${warn.map(w => `<div>⚠ ${esc(w)}</div>`).join('')}</div>` : ''}
@@ -341,13 +372,18 @@ function previewAndImport(box, r, song, obj) {
       const s = await Songs.get(song.id);
       s.aiPlan = { summary: str(obj.summary), daily: +obj.daily_minutes || null, cautions: arr(obj.cautions).map(str).filter(Boolean), steps: obj._steps.map(x => ({ id: uid('st'), title: str(x.title), stage: str(x.stage), lines: arr(x.lines).filter(lineOk).map(Number), how: str(x.how), minutes: +x.minutes || null, state: 'new' })), reqId: r.id, at };
       await Songs.save(s);
+    } else if (r.task === 'line_guide' && song) {
+      const s = await Songs.get(song.id);
+      const items = {}; obj._lg.forEach(x => { items[+x.line] = { how: str(x.how), breath: str(x.breath), focus: str(x.focus), pronounce: str(x.pronounce), level: str(x.level), uncertain: unc(x) }; });
+      s.lineGuide = { sig: linesSig(songLines(s)), general: str(obj.general), items, uncertain: uncList, reqId: r.id, at };
+      await Songs.save(s);
     } else if (r.task === 'qa') {
-      if (song && document.getElementById('qaNote')?.checked) await DB.put('notes', { id: uid('note'), songId: song.id, text: '【问】' + (str(obj.question) || r.question) + '\n【答】' + str(obj.answer) + (arr(obj.key_points).length ? '\n' + arr(obj.key_points).map(x => '· ' + str(x)).join('\n') : ''), source: 'ai', createdAt: at, updatedAt: at });
+      if (song && document.getElementById('qaNote')?.checked) await DB.put('notes', { id: uid('note'), songId: song.id, lineIdx: r.lineNo ? r.lineNo - 1 : undefined, lineText: r.lineNo && songLines(song)[r.lineNo - 1] ? songLines(song)[r.lineNo - 1].t : undefined, text: '【问】' + (str(obj.question) || r.question) + '\n【答】' + str(obj.answer) + (arr(obj.key_points).length ? '\n' + arr(obj.key_points).map(x => '· ' + str(x)).join('\n') : ''), source: 'ai', createdAt: at, updatedAt: at });
     }
-    r.result = obj; delete r.result._okSecs; delete r.result._diffs; delete r.result._steps; delete r.result._breaths;
+    r.result = obj; delete r.result._okSecs; delete r.result._diffs; delete r.result._steps; delete r.result._breaths; delete r.result._lg;
     r.status = 'imported'; r.importedAt = at; await AIRec.put(r);
     toast('已导入');
-    location.replace(song && (r.task === 'song_analysis' || r.task === 'study_plan') ? '#/song/' + encodeURIComponent(song.id) : '#/ai-rec/' + r.id);
+    location.replace(song && r.task === 'line_guide' ? '#/learn/' + encodeURIComponent(song.id) + '?tab=line' : song && r.lineNo ? '#/learn/' + encodeURIComponent(song.id) + '?tab=line&line=' + (r.lineNo - 1) : song && (r.task === 'song_analysis' || r.task === 'study_plan') ? '#/song/' + encodeURIComponent(song.id) : '#/ai-rec/' + r.id);
   };
 }
 
@@ -361,7 +397,7 @@ function showResult(box, r, song) {
       ${str(o.safety) ? `<p class="note">⚠ ${esc(str(o.safety))}</p>` : ''}
       ${arr(o.uncertain).length ? `<p class="note">AI 不确定：${arr(o.uncertain).map(x => esc(str(x))).join('；')}</p>` : ''}</div>`;
   } else {
-    box.innerHTML = `<div class="card"><b>已导入${song ? '到《' + esc(song.title) + '》' : ''}</b><p class="muted" style="margin:6px 0 12px">${fmtWhen(r.importedAt)} 导入。可以在歌曲详情里查看和调整。</p>${song ? `<a class="btn btn-primary btn-block" href="#/song/${encodeURIComponent(song.id)}">打开歌曲</a>` : '<p class="muted">这首歌已删除</p>'}</div>`;
+    box.innerHTML = `<div class="card"><b>已导入${song ? '到《' + esc(song.title) + '》' : ''}</b><p class="muted" style="margin:6px 0 12px">${fmtWhen(r.importedAt)} 导入。可以在歌曲详情里查看和调整。</p>${song ? `<a class="btn btn-primary btn-block" href="${r.task === 'line_guide' ? '#/learn/' + encodeURIComponent(song.id) + '?tab=line' : '#/song/' + encodeURIComponent(song.id)}">${r.task === 'line_guide' ? '去逐句学习' : '打开歌曲'}</a>` : '<p class="muted">这首歌已删除</p>'}</div>`;
   }
 }
 
@@ -410,7 +446,7 @@ function aiCardsHTML(s) {
       ${p.summary ? `<p style="margin:0 0 6px">${esc(p.summary)}</p>` : ''}${p.daily ? `<p class="muted" style="margin:0 0 6px">每天约 ${p.daily} 分钟</p>` : ''}
       ${vis.map((x, i) => `<div class="item" style="${x.state === 'later' ? 'opacity:.55' : ''}"><span class="chip ${x.state === 'adopted' ? 'practiced' : 'practicing'}" style="flex:none">${i + 1}</span>
         <div class="grow"><b>${esc(x.title)}</b>${x.stage ? ` <span class="chip">${esc(x.stage)}</span>` : ''}${x.state === 'adopted' ? ' <span class="chip practiced">已采用</span>' : x.state === 'later' ? ' <span class="chip">暂不采用</span>' : ''}
-        <span class="when">${x.lines && x.lines.length ? '第 ' + x.lines.join('、') + ' 句 · ' : ''}${x.minutes ? x.minutes + ' 分钟 · ' : ''}${esc(x.how)}</span>
+        <span class="when">${x.lines && x.lines.length ? '第 ' + fmtLines(x.lines) + ' 句 · ' : ''}${x.minutes ? x.minutes + ' 分钟 · ' : ''}${esc(x.how)}</span>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
           ${x.state !== 'adopted' ? `<button class="mini-btn" data-st="${x.id}" data-to="adopted">采用</button>` : ''}
           <button class="mini-btn" data-ed-step="${x.id}">修改</button>

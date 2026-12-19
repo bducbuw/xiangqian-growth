@@ -275,7 +275,7 @@ async function renderLearn(v) {
   const lineAt = t => { if (!T) return -1; let k = -1; T.starts.forEach((x, i) => { if (x != null && x <= t + 0.05) k = i; }); return k; };
   const secName = i => { const sec = (s.sections || []).find(x => i + 1 >= x.start && i + 1 <= x.end); return sec ? sec.name : `第 ${lines[i].p + 1} 段`; };
   const lineDone = i => { const st = s.lineState[String(i)]; return st && (st.takes > 0 || st.plays >= 3); };
-  const lineDiff = i => s.difficulties.find(d => d.line === i && !d.done);
+  const lineDiff = i => s.difficulties.find(d => d.line === i + 1 && !d.done); // 难点、换气点、方案里的句号都是从 1 开始
   function needAlign() {
     if (!audioReady()) return;
     openSheet(`<h3>先给歌词对上时间</h3><p>单句播放需要知道每一句从原唱的第几秒开始。跟着原唱听一遍，每句开始唱时点一下按钮就行，${N} 句大约就是一首歌的时间。</p>
@@ -299,10 +299,11 @@ async function renderLearn(v) {
         ${a.tips.length ? `<div class="muted" style="margin-top:8px">听歌时留意</div><ul class="tight">${a.tips.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
         ${a.uncertain && a.uncertain.length ? `<p class="note">AI 不确定：${a.uncertain.map(esc).join('；')}</p>` : ''}</div>`
         : `<div class="card"><h3 class="ct">AI 歌曲分析</h3><p class="muted" style="margin:0 0 12px">让 AI 帮你看看这首歌的重点、难点和段落。</p><a class="btn btn-soft" href="#/ai-new/song_analysis?song=${encodeURIComponent(s.id)}">分析这首歌</a></div>`}
-      ${p && p.steps.some(x => x.state !== 'never') ? `<div class="card"><h3 class="ct">学习方案</h3>${p.steps.filter(x => x.state !== 'never').map((x, k) => `<div class="item"><span class="chip ${x.state === 'adopted' ? 'practiced' : ''}" style="flex:none">${k + 1}</span><div class="grow"><b>${esc(x.title)}</b><span class="when">${x.lines && x.lines.length ? '第 ' + x.lines.join('、') + ' 句 · ' : ''}${esc(x.how)}</span></div>${x.lines && x.lines.length && x.lines[0] <= N ? `<button class="mini-btn" data-goline="${x.lines[0] - 1}">去练</button>` : ''}</div>`).join('')}</div>` : ''}
+      ${p && p.steps.some(x => x.state !== 'never') ? (() => { const st = p.steps.filter(x => x.state !== 'never'), dn = st.filter(x => x.done).length; return `<div class="card"><h3 class="ct">学习方案 <span class="muted">已完成 ${dn}/${st.length} 步</span></h3><div class="bar"><i style="width:${dn / st.length * 100}%"></i></div><p class="muted" style="margin:8px 0 12px">方案会在「逐句学习」里一步一步提醒你，练到相关句子时也会提示。</p><button class="btn btn-soft" id="toPlan">去逐句学习</button></div>`; })() : ''}
       ${paraN ? `<div class="sec-title"><h2>段落进度</h2><span class="muted" style="font-size:.85rem">点段落开始逐句练</span></div><div class="list">${paraRows.join('')}</div>` : ''}`;
     if (au) { bindFullBar(t => { const k = lineAt(t); const el = $('anNow'); if (el) el.textContent = k >= 0 ? lines[k].t : ''; }); bindRateVol(); }
     v.querySelectorAll('[data-goline]').forEach(b => b.onclick = () => go('line', +b.dataset.goline));
+    if ($('toPlan')) $('toPlan').onclick = () => go('line');
   }
 
   /* ---------- 2 逐句学习 ---------- */
@@ -312,17 +313,40 @@ async function renderLearn(v) {
       return;
     }
     const L = lines[cur], prev = lines[cur - 1], next = lines[cur + 1];
-    const plan = s.aiPlan ? s.aiPlan.steps.filter(x => x.state !== 'never' && (x.lines || []).includes(cur + 1)) : [];
     const sec = (s.sections || []).find(x => cur + 1 >= x.start && cur + 1 <= x.end);
     const d = lineDiff(cur);
-    const tips = [sec && sec.feature ? `<li><b>${esc(sec.name)}：</b>${esc(sec.feature)}</li>` : '', ...plan.map(x => `<li><b>${esc(x.title)}：</b>${esc(x.how)}</li>`), ...s.difficulties.filter(x => x.line === cur && x.tip).map(x => `<li>${esc(x.tip)}</li>`)].filter(Boolean);
-    $('lBody').innerHTML = `
+    const tips = [sec && sec.feature ? `<li><b>${esc(sec.name)}：</b>${esc(sec.feature)}</li>` : '', ...(s.breaths || []).filter(x => x.line === cur + 1).map(x => `<li><b>换气：</b>${esc(x.position)}${x.way ? '（' + esc(x.way) + '）' : ''}${x.tip ? '，' + esc(x.tip) : ''}</li>`), ...s.difficulties.filter(x => x.line === cur + 1 && x.tip).map(x => `<li><b>难点：</b>${esc(x.tip)}</li>`)].filter(Boolean);
+    // 学习方案：当前这一步 + 这句相关的提醒
+    const steps = s.aiPlan ? s.aiPlan.steps.filter(x => x.state !== 'never') : [];
+    const stepNo = x => steps.indexOf(x) + 1;
+    const curStep = steps.find(x => !x.done && x.state !== 'later');
+    const remind = steps.find(x => !x.done && x !== curStep && (x.lines || []).includes(cur + 1) && x.lines.length <= 12);
+    const curHere = curStep && (curStep.lines || []).includes(cur + 1);
+    // 逐句讲解
+    const G = s.lineGuide && s.lineGuide.sig === sig ? s.lineGuide : null;
+    const g = G && G.items[cur + 1];
+    const planHTML = !steps.length ? '' : curStep ? `<div class="card plan-bar">
+        <div class="pb-top"><span class="chip practicing">学习方案 · 第 ${stepNo(curStep)} / ${steps.length} 步</span><button class="mini-btn" id="planAll">全部步骤</button></div>
+        <b>${esc(curStep.title)}</b>${curStep.minutes ? `<span class="muted"> · 约 ${curStep.minutes} 分钟</span>` : ''}
+        <p class="pb-how" id="pbHow">${curStep.lines && curStep.lines.length ? `<span class="muted">第 ${fmtLines(curStep.lines)} 句 · </span>` : ''}${esc(curStep.how)}</p>
+        <div class="btn-row" style="margin-top:6px">${curStep.lines && curStep.lines.length && curStep.lines[0] <= N && !curHere ? `<button class="btn btn-soft" id="pbGo">练这几句</button>` : /听懂/.test(curStep.stage || '') && au ? '<button class="btn btn-soft" id="pbListen">去完整听</button>' : ''}<button class="btn btn-ghost" id="pbDone">完成这一步</button></div>
+      </div>` : `<div class="card plan-bar"><div class="pb-top"><span class="chip practiced">学习方案已全部完成</span><button class="mini-btn" id="planAll">全部步骤</button></div><p class="muted" style="margin:6px 0 0">可以去「完整演唱」从头唱一遍，录下来听听。</p></div>`;
+    $('lBody').innerHTML = `${planHTML}
       <div class="card stage">
         <div class="stage-top"><span>${esc(secName(cur))} · 第 ${cur + 1} / ${N} 句${d ? ' · <span style="color:#A0722C">难点</span>' : ''}</span><button class="mini-btn" id="pickLine">选句</button></div>
         <div class="ls prev">${prev ? esc(prev.t) : '　'}</div>
         <div class="ls cur">${esc(L.t)}</div>
         <div class="ls next">${next ? esc(next.t) : '（最后一句）'}</div>
+        ${curHere ? `<div class="remind">正在练方案第 ${stepNo(curStep)} 步：${esc(curStep.title)}</div>` : remind ? `<div class="remind">提醒：这句在方案第 ${stepNo(remind)} 步「${esc(remind.title)}」里 —— ${esc(remind.how)}</div>` : ''}
         <div class="btn-row"><button class="btn btn-ghost" id="prevLine" ${cur ? '' : 'disabled'}>‹ 上一句</button><button class="btn btn-ghost" id="nextLine" ${next ? '' : 'disabled'}>下一句 ›</button></div>
+      </div>
+      <div class="card guide">
+        <h3 class="ct">这句怎么唱 ${g && g.level ? `<span class="chip">${esc(g.level)}</span>` : ''}</h3>
+        ${g ? `<p class="g-how">${esc(g.how)}${g.uncertain ? ' <span class="chip" style="background:#FBF1DC;color:#A0722C">AI 不确定</span>' : ''}</p>
+          ${g.breath ? `<div class="g-row"><span>换气</span>${esc(g.breath)}</div>` : ''}${g.focus ? `<div class="g-row"><span>注意</span>${esc(g.focus)}</div>` : ''}${g.pronounce ? `<div class="g-row"><span>发音</span>${esc(g.pronounce)}</div>` : ''}`
+        : G ? '<p class="muted" style="margin:0">AI 的讲解里没有这一句，可以单独问问 AI。</p>'
+        : `<p class="muted" style="margin:0">${s.lineGuide ? '歌词改过了，原来的讲解对不上了，可以重新生成。' : '让 AI 一次讲解整首歌：每句怎么唱、在哪换气、哪个字要注意。'}</p>`}
+        <div class="btn-row">${G ? '' : `<a class="btn btn-soft" href="#/ai-new/line_guide?song=${encodeURIComponent(s.id)}">AI 逐句讲解</a>`}<a class="btn btn-ghost" href="#/ai-new/qa?song=${encodeURIComponent(s.id)}&line=${cur + 1}">问 AI 这句</a></div>
       </div>
       <div class="card"><h3 class="ct">听</h3>
         ${!au ? `<p class="muted" style="margin:0 0 10px">还没有原唱音频，上传后可以单句听、跟唱。</p><a class="btn btn-soft" href="#/song-edit/${encodeURIComponent(s.id)}?focus=audio">上传原唱</a>`
@@ -339,6 +363,11 @@ async function renderLearn(v) {
         <div id="lnNotes"></div>
       </div>`;
     $('pickLine').onclick = pickLineSheet;
+    if ($('planAll')) $('planAll').onclick = planSheet;
+    if ($('pbGo')) $('pbGo').onclick = () => go('line', curStep.lines[0] - 1);
+    if ($('pbListen')) $('pbListen').onclick = () => go('analysis');
+    if ($('pbDone')) $('pbDone').onclick = async () => { curStep.done = true; curStep.doneAt = nowISO(); if (curStep.state === 'new') curStep.state = 'adopted'; await Songs.save(s); toast('完成一步，真不错'); go('line'); };
+    if ($('pbHow')) $('pbHow').onclick = () => $('pbHow').classList.toggle('open');
     $('prevLine').onclick = () => { if (Rec.r) return toast('先停止录音'); go('line', cur - 1); };
     $('nextLine').onclick = () => { if (Rec.r) return toast('先停止录音'); go('line', cur + 1); };
     if ($('alignBtn')) $('alignBtn').onclick = alignSheet;
@@ -353,7 +382,7 @@ async function renderLearn(v) {
     bindRecMode(); paintRec(); paintTakes(); paintLineNotes();
     $('diffBtn').onclick = async () => {
       if (lineDiff(cur)) { toast('这句已经在难点清单里了'); return; }
-      s.difficulties.push({ id: uid('d'), text: `第 ${cur + 1} 句「${L.t}」`, line: cur, done: false, source: 'line', createdAt: nowISO() });
+      s.difficulties.push({ id: uid('d'), text: `第 ${cur + 1} 句「${L.t}」`, line: cur + 1, done: false, source: 'line', createdAt: nowISO() });
       sess.diffs++; await Songs.save(s); toast('已加入难点清单'); go('line');
     };
     $('lnNoteBtn').onclick = () => {
@@ -362,6 +391,17 @@ async function renderLearn(v) {
         setTimeout(() => w.querySelector('#lnTx').focus(), 200);
       });
     };
+  }
+  function planSheet() {
+    const steps = s.aiPlan.steps.filter(x => x.state !== 'never');
+    openSheet(`<h3>学习方案</h3>${s.aiPlan.summary ? `<p>${esc(s.aiPlan.summary)}</p>` : ''}
+      ${steps.map((x, k) => `<div class="item" style="${x.state === 'later' ? 'opacity:.55' : ''}"><button class="check ${x.done ? 'on' : ''}" data-sd="${x.id}" aria-label="完成">${x.done ? '✓' : ''}</button><div class="grow"><b>${k + 1}. ${esc(x.title)}</b>${x.state === 'later' ? ' <span class="chip">暂不采用</span>' : ''}<span class="when">${x.lines && x.lines.length ? '第 ' + fmtLines(x.lines) + ' 句 · ' : ''}${x.minutes ? x.minutes + ' 分钟 · ' : ''}${esc(x.how)}</span></div>${x.lines && x.lines.length && x.lines[0] <= N ? `<button class="mini-btn" data-sg="${x.lines[0] - 1}">去练</button>` : ''}</div>`).join('')}
+      <p class="note">勾选表示这一步练完了。修改或不再推荐某一步，可以在歌曲详情里调整。</p>
+      <button class="btn btn-ghost btn-block" data-close style="margin-top:10px">关闭</button>`, w => {
+      w.querySelectorAll('[data-sd]').forEach(b => b.onclick = async () => { const x = s.aiPlan.steps.find(y => y.id === b.dataset.sd); x.done = !x.done; await Songs.save(s); b.classList.toggle('on', x.done); b.textContent = x.done ? '✓' : ''; });
+      w.querySelectorAll('[data-sg]').forEach(b => b.onclick = () => { closeSheet(); go('line', +b.dataset.sg); });
+      window._onSheetClose = () => setTimeout(() => { if (tab === 'line') go('line'); }, 0);
+    });
   }
   async function paintLineNotes() {
     const box = $('lnNotes'); if (!box) return;
@@ -445,7 +485,7 @@ async function renderLearn(v) {
     const weak = lines.filter(l => (s.lineState[String(l.i)] || {}).plays >= 4 && !((s.lineState[String(l.i)] || {}).takes > 0)).slice(0, 5);
     $('lBody').innerHTML = `
       <div class="card"><h3 class="ct">难点清单 <span class="muted">${ds.length} 个待解决</span></h3>
-        ${ds.length ? ds.map(d => `<div class="item"><button class="check" data-done="${d.id}" aria-label="标记解决"></button><div class="grow">${esc(d.text)}${d.tip ? `<span class="when">提示：${esc(d.tip)}</span>` : ''}</div>${d.line != null && d.line < N ? `<button class="mini-btn" data-loop="${d.line}">循环练</button>` : ''}</div>`).join('') : '<p class="muted" style="margin:0">还没有难点。逐句学习时觉得哪句难，点「记为难点」就会出现在这里。</p>'}
+        ${ds.length ? ds.map(d => `<div class="item"><button class="check" data-done="${d.id}" aria-label="标记解决"></button><div class="grow">${esc(d.text)}${d.tip ? `<span class="when">提示：${esc(d.tip)}</span>` : ''}</div>${d.line >= 1 && d.line <= N ? `<button class="mini-btn" data-loop="${d.line - 1}">循环练</button>` : ''}</div>`).join('') : '<p class="muted" style="margin:0">还没有难点。逐句学习时觉得哪句难，点「记为难点」就会出现在这里。</p>'}
         <div class="add-line"><input id="fdIn" maxlength="80" placeholder="记一个难点，例如：副歌高音"><button class="btn btn-soft" id="fdAdd" style="min-height:50px;padding:0 18px">添加</button></div>
       </div>
       ${steps.length ? `<div class="card"><h3 class="ct">学习方案里的专项练习</h3>${steps.map(x => `<div class="item"><div class="grow"><b>${esc(x.title)}</b><span class="when">${x.minutes ? x.minutes + ' 分钟 · ' : ''}${esc(x.how)}</span></div>${x.lines && x.lines.length && x.lines[0] <= N ? `<button class="mini-btn" data-loop="${x.lines[0] - 1}">去练</button>` : ''}</div>`).join('')}</div>` : ''}
