@@ -94,9 +94,9 @@ async function renderSongEdit(v) {
         <label class="mini-btn" style="display:grid;place-items:center">选图片<input type="file" id="fCover" accept="image/*"></label>
         <button class="mini-btn danger" id="coverClear" ${s.coverFileId ? '' : 'hidden'}>用默认</button></div></div>
 
-    <div class="field" id="audioField"><label>原唱音频<small>只上传你有权使用的音频；大文件会自动压缩</small></label>
+    <div class="field" id="audioField"><label>原唱音频<small>只上传你有权使用的音频；也可以选视频，自动提取声音；大文件会自动压缩</small></label>
       <div class="file-pick"><span class="grow" id="audioName">${audioInfo ? esc(audioInfo.name || '已上传音频') + '（' + fmtBytes(audioInfo.size) + '）' : '还没有音频'}</span>
-        <label class="mini-btn" style="display:grid;place-items:center">选音频<input type="file" id="fAudio"></label>
+        <label class="mini-btn" style="display:grid;place-items:center">选音频或视频<input type="file" id="fAudio"></label>
         <button class="mini-btn danger" id="audioClear" ${s.audioFileId ? '' : 'hidden'}>移除</button></div></div>
 
     <div class="field" id="lyricsField"><label>歌词<small>一行一句，空一行分段</small></label>
@@ -154,22 +154,24 @@ async function renderSongEdit(v) {
     e.target.value = '';
     const ext = (f.name.split('.').pop() || '').toLowerCase();
     if (/^(qmc\w*|mflac|mgg\w*|kgm|kgma|vpr|ncm|kwm|tm\d|bkc\w*|uc!)$/.test(ext)) { openSheet(`<h3>这个文件是加密的会员下载格式</h3><p>「${esc(f.name)}」是音乐 App 的加密格式，只能在那个 App 里播放，乐知读不了。可以换成 mp3、m4a、wav、flac 等普通音频文件。</p><button class="btn btn-primary btn-block" data-close>知道了</button>`); return; }
-    const isAudio = (f.type || '').startsWith('audio/') || /^(mp3|m4a|aac|wav|ogg|oga|opus|flac|amr|wma|3gp|mp4|webm)$/.test(ext);
-    if (!isAudio) { toast('这不是音频文件，请选 mp3、m4a、wav 等'); return; }
-    if (f.size > MAX_AUDIO) { toast('音频超过 200 MB，请换一个小一些的文件'); return; }
+    const isVid = AudioCompress.isVideo(f);
+    const isAudio = (f.type || '').startsWith('audio/') || /^(mp3|m4a|aac|wav|ogg|oga|opus|flac|amr|wma|aif|aiff|caf|ape|wv|mka)$/.test(ext);
+    if (!isVid && /^(jpe?g|png|gif|webp|heic|pdf|docx?|xlsx?|pptx?|txt|lrc|zip|rar|7z|apk|json)$/.test(ext)) { toast('这个文件里没有声音，请选音频或视频文件'); return; }
+    if (isVid ? f.size > 1024 * 1048576 : f.size > MAX_AUDIO) { toast(isVid ? '视频超过 1 GB，请换一个小一些的' : '音频超过 200 MB，请换一个小一些的文件'); return; }
     $('audioName').textContent = '正在检查能否播放…';
-    const ok = await new Promise(res => { const a = new Audio(); const u = URL.createObjectURL(f); const done = v => { URL.revokeObjectURL(u); res(v); }; a.onloadedmetadata = () => done(true); a.onerror = () => done(false); setTimeout(() => done(null), 6000); a.preload = 'metadata'; a.src = u; });
-    if (ok === false) { $('audioName').textContent = audioInfo ? esc(audioInfo.name) : '还没有音频'; openSheet(`<h3>这台手机播放不了这个文件</h3><p>「${esc(f.name)}」的格式手机浏览器不支持。建议换成 mp3 或 m4a 再上传。</p><button class="btn btn-primary btn-block" data-close>知道了</button>`); return; }
+    const ok = isVid ? null : await new Promise(res => { const a = new Audio(); const u = URL.createObjectURL(f); const done = v => { URL.revokeObjectURL(u); res(v); }; a.onloadedmetadata = () => done(true); a.onerror = () => done(false); setTimeout(() => done(null), 6000); a.preload = 'metadata'; a.src = u; });
+    if (ok === false && !isVid) { $('audioName').textContent = audioInfo ? esc(audioInfo.name) : '还没有音频'; openSheet(`<h3>这台手机播放不了这个文件</h3><p>「${esc(f.name)}」的格式手机浏览器不支持。建议换成 mp3、m4a，或者 mp4 视频再上传。</p><button class="btn btn-primary btn-block" data-close>知道了</button>`); return; }
     if (AudioCompress.needs(f)) {
-      const sb = $('saveBtn'); sb.disabled = true; sb.textContent = '压缩中…';
-      $('audioName').textContent = '正在压缩（' + fmtBytes(f.size) + '）… 0%';
+      const sb = $('saveBtn'); sb.disabled = true; sb.textContent = isVid ? '提取中…' : '压缩中…';
+      const verb = isVid ? '正在从视频提取声音' : '正在压缩';
+      $('audioName').textContent = verb + '（' + fmtBytes(f.size) + '）… 0%';
       try {
-        const r = await AudioCompress.run(f, p => { $('audioName').textContent = '正在压缩（' + fmtBytes(f.size) + '）… ' + Math.round(p * 100) + '%'; });
+        const r = await AudioCompress.run(f, p => { $('audioName').textContent = verb + '（' + fmtBytes(f.size) + '）… ' + Math.round(p * 100) + '%'; });
         pending.audio = r.file;
-        $('audioName').textContent = r.compressed ? `${r.file.name}（${fmtBytes(r.before)} → ${fmtBytes(r.after)}）· 点保存后生效` : f.name + '（' + fmtBytes(f.size) + '）· 点保存后生效';
+        $('audioName').textContent = r.extracted ? `已从视频提取声音（${fmtBytes(r.after)}）· 点保存后生效` : r.compressed ? `${r.file.name}（${fmtBytes(r.before)} → ${fmtBytes(r.after)}）· 点保存后生效` : f.name + '（' + fmtBytes(f.size) + '）· 点保存后生效';
       } catch (err) {
         $('audioName').textContent = audioInfo ? esc(audioInfo.name) : '还没有音频';
-        openSheet(`<h3>压缩没有成功</h3><p>${esc(err.message || err)}</p><button class="btn btn-primary btn-block" data-close>知道了</button>`);
+        openSheet(`<h3>${isVid ? '提取声音没有成功' : '压缩没有成功'}</h3><p>${esc(err.message || err)}</p><button class="btn btn-primary btn-block" data-close>知道了</button>`);
         return;
       } finally { sb.disabled = false; sb.textContent = '保存'; }
     } else {

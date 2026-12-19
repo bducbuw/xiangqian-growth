@@ -7,9 +7,12 @@ const AudioCompress = (() => {
   let mbPromise = null, lamePromise = null;
 
   function baseName(n) { return (n || '音频').replace(/\.[^.]+$/, ''); }
+  const VIDEO = /^(mp4|m4v|mov|mkv|webm|3gp|3g2|avi|flv|ts|mts|m2ts|wmv|mpg|mpeg)$/;
+  function extOf(file) { return (file.name.split('.').pop() || '').toLowerCase(); }
+  function isVideo(file) { return (file.type || '').startsWith('video/') || (VIDEO.test(extOf(file)) && !(file.type || '').startsWith('audio/')); }
   function needs(file) {
-    const ext = (file.name.split('.').pop() || '').toLowerCase();
-    return !(LOSSY.test(ext) && file.size <= SMALL);
+    if (isVideo(file)) return true;
+    return !(LOSSY.test(extOf(file)) && file.size <= SMALL);
   }
   function loadMB() { if (!mbPromise) mbPromise = import('../vendor/mediabunny.min.mjs').catch(e => { mbPromise = null; throw e; }); return mbPromise; }
   function loadLame() {
@@ -28,7 +31,7 @@ const AudioCompress = (() => {
     const input = new M.Input({ source: new M.BlobSource(file), formats: M.ALL_FORMATS });
     const output = new M.Output({ format: fmt, target: new M.BufferTarget() });
     const conv = await M.Conversion.init({ input, output, video: { discard: true }, audio: { codec, bitrate: BITRATE, forceTranscode: true }, showWarnings: false });
-    if (!conv.isValid) throw new Error('invalid');
+    if (!conv.isValid) { const noAudio = !(await input.getPrimaryAudioTrack().catch(() => null)); throw new Error(noAudio ? 'no-audio' : 'invalid'); }
     conv.onProgress = p => onProgress && onProgress(p);
     await conv.execute();
     const buf = output.target.buffer;
@@ -62,15 +65,19 @@ const AudioCompress = (() => {
   /* 返回 { file, compressed, method, before, after } */
   async function run(file, onProgress) {
     if (!needs(file)) return { file, compressed: false, before: file.size, after: file.size };
+    const video = isVideo(file);
     let r = null, err1 = null;
     try { r = await withMediabunny(file, onProgress); } catch (e) { err1 = e; }
+    if (!r && err1 && err1.message === 'no-audio') throw new Error('这个文件里没有找到声音');
     if (!r) {
+      if (video && file.size > 200 * 1048576) throw new Error('这台手机没法从这么大的视频里提取声音，请换小一点的视频，或先转成音频');
       try { r = await withLame(file, onProgress); }
-      catch (e) { throw new Error(e && e.name === 'EncodingError' ? '这个音频格式手机解不开，请换成 mp3、m4a、flac 或 wav' : (e.message || '压缩失败')); }
+      catch (e) { throw new Error(e && e.name === 'EncodingError' ? (video ? '这个视频的格式手机解不开，换成 mp4 试试' : '这个音频格式手机解不开，请换成 mp3、m4a、flac 或 wav') : (e.message || '压缩失败')); }
     }
+    if (video) { const out = new File([r.blob], baseName(file.name) + '.' + r.ext, { type: r.blob.type }); return { file: out, compressed: true, extracted: true, method: r.method, before: file.size, after: out.size }; }
     if (r.blob.size >= file.size) return { file, compressed: false, before: file.size, after: file.size };
     const out = new File([r.blob], baseName(file.name) + '.' + r.ext, { type: r.blob.type });
     return { file: out, compressed: true, method: r.method, before: file.size, after: out.size };
   }
-  return { run, needs };
+  return { run, needs, isVideo };
 })();

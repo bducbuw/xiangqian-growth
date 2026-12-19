@@ -1,5 +1,5 @@
 /* 乐知 V1.0 · 主程序（阶段 0 设备检测 + 阶段 1 首页） */
-const APP_VER = '1.0.2';
+const APP_VER = '1.0.3';
 const view = document.getElementById('view');
 
 /* ---------- 通用 ---------- */
