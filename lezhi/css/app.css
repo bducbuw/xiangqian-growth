@@ -444,3 +444,11 @@ body.stage-mode .toast{bottom:24px}
 .bk-sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
 .bk-sum div{background:var(--champagne-2);border-radius:12px;padding:10px 6px;text-align:center}
 .bk-sum b{display:block;font-size:1.1rem}.bk-sum span{font-size:.78rem;color:var(--ink-3)}
+
+#view{overflow-wrap:anywhere}
+.help details{border-bottom:1px solid #F1F0F5;padding:4px 0}
+.help details:last-child{border-bottom:0}
+.help summary{min-height:52px;display:flex;align-items:center;font-weight:600;cursor:pointer;list-style:none}
+.help summary::after{content:'›';margin-left:auto;color:var(--ink-3);transition:transform .15s}
+.help details[open] summary::after{transform:rotate(90deg)}
+.help p{margin:0 0 14px;line-height:1.85;color:var(--ink-2)}

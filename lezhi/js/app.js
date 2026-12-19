@@ -1,5 +1,5 @@
 /* 乐知 V1.0 · 主程序（阶段 0 设备检测 + 阶段 1 首页） */
-const APP_VER = '0.9';
+const APP_VER = '1.0';
 const view = document.getElementById('view');
 
 /* ---------- 通用 ---------- */
@@ -57,9 +57,9 @@ const ICON = {
 };
 
 /* ---------- 路由 ---------- */
-const ROUTES = { home: renderHome, courses: renderCourses, songs: renderSongs, song: renderSongDetail, 'song-edit': renderSongEdit, learn: renderLearn, me: renderMe, check: renderCheck, ai: renderAI, 'ai-new': renderAINew, 'ai-rec': renderAIRec, 'ai-import': renderAIImport, piano: renderPiano, works: renderWorks, records: renderRecords, backup: renderBackup, trash: renderTrash, practice: renderPractice, lesson: renderLesson };
-const TAB_OF = { home: 'home', courses: 'courses', songs: 'songs', song: 'songs', 'song-edit': 'songs', learn: 'songs', me: 'me', check: 'me', ai: 'home', 'ai-new': 'home', 'ai-rec': 'home', 'ai-import': 'home', piano: 'home', practice: 'home', lesson: 'courses', works: 'me', records: 'me', backup: 'me', trash: 'me' };
-const TITLE_OF = { home: '乐知', courses: '基础课', songs: '我的歌曲', song: '歌曲详情', 'song-edit': '歌曲资料', learn: '歌曲学习', me: '我的', check: '设备检测', ai: 'AI 乐知', 'ai-new': 'AI 乐知', 'ai-rec': 'AI 乐知', 'ai-import': 'AI 乐知', piano: '弹唱空间', practice: '随心练习', lesson: '基础课程', works: '我的作品', records: '学习记录', backup: '备份与恢复', trash: '回收站' };
+const ROUTES = { home: renderHome, courses: renderCourses, songs: renderSongs, song: renderSongDetail, 'song-edit': renderSongEdit, learn: renderLearn, me: renderMe, check: renderCheck, ai: renderAI, 'ai-new': renderAINew, 'ai-rec': renderAIRec, 'ai-import': renderAIImport, piano: renderPiano, works: renderWorks, records: renderRecords, backup: renderBackup, trash: renderTrash, help: renderHelp, practice: renderPractice, lesson: renderLesson };
+const TAB_OF = { home: 'home', courses: 'courses', songs: 'songs', song: 'songs', 'song-edit': 'songs', learn: 'songs', me: 'me', check: 'me', ai: 'home', 'ai-new': 'home', 'ai-rec': 'home', 'ai-import': 'home', piano: 'home', practice: 'home', lesson: 'courses', works: 'me', records: 'me', backup: 'me', trash: 'me', help: 'me' };
+const TITLE_OF = { home: '乐知', courses: '基础课', songs: '我的歌曲', song: '歌曲详情', 'song-edit': '歌曲资料', learn: '歌曲学习', me: '我的', check: '设备检测', ai: 'AI 乐知', 'ai-new': 'AI 乐知', 'ai-rec': 'AI 乐知', 'ai-import': 'AI 乐知', piano: '弹唱空间', practice: '随心练习', lesson: '基础课程', works: '我的作品', records: '学习记录', backup: '备份与恢复', trash: '回收站', help: '使用说明' };
 let current = null;
 function route() {
   const name = parseHash().name;
@@ -203,6 +203,7 @@ async function renderMe(v) {
 
     <div class="sec-title"><h2>设置与备份</h2></div>
     <div class="list">
+      <a class="row" href="#/help"><div class="grow"><div class="t">使用说明</div><div class="d">安装到桌面、学歌流程、常见问题</div></div><span class="chev">›</span></a>
       <a class="row" href="#/check"><div class="grow"><div class="t">设备功能检测</div><div class="d">录音、播放、保存是否正常</div></div><span class="chev">›</span></a>
       <a class="row" href="#/backup"><div class="grow"><div class="t">备份与恢复</div><div class="d">${lastBk ? '上次备份 ' + fmtWhen(lastBk.at) : '还没有备份过'}${usage ? ' · ' + usage : ''}</div></div>${!lastBk && nW ? '<span class="chip practicing">建议备份</span>' : '<span class="chev">›</span>'}</a>
       <a class="row" href="#/trash"><div class="grow"><div class="t">回收站</div><div class="d">${nT ? nT + ' 项，' : ''}删除的内容保留 30 天</div></div><span class="chev">›</span></a>
