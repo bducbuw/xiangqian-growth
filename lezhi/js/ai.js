@@ -58,6 +58,7 @@ function buildPrompt(task, song, opt) {
   if (opt.withMine && prof.aiBackground) ctx.用户背景 = prof.aiBackground;
   if (opt.extra) ctx.这次的补充要求 = opt.extra;
   if (task === 'qa') ctx.用户的问题 = opt.question;
+  if (opt.lesson) ctx.用户正在学的基础课 = { 章节: `第 ${opt.lesson.ch} 章 ${CHAPTERS[opt.lesson.ch - 1]}`, 课程: opt.lesson.title, 学习目标: opt.lesson.goal, 课程要点: opt.lesson.sections.map(([h, p]) => h + '：' + p.replace(/<[^>]+>/g, '')) };
   if (opt.lineNo && song) { const nl = songLines(song); const L = nl[opt.lineNo - 1]; if (L) ctx.问题针对的句子 = `第 ${opt.lineNo} 句：${L.t}` + (nl[opt.lineNo - 2] ? `（上一句：${nl[opt.lineNo - 2].t}）` : '') + (nl[opt.lineNo] ? `（下一句：${nl[opt.lineNo].t}）` : ''); }
   if (task === 'summary' && opt.dataSummary) ctx.学习数据 = opt.dataSummary;
 
@@ -211,16 +212,18 @@ async function renderAINew(v) {
   const songs = (await Songs.all()).sort((a, b) => (b.lastOpenAt || b.updatedAt || '').localeCompare(a.lastOpenAt || a.updatedAt || ''));
   const pre = q.get('song') || (songs[0] && songs[0].id) || '';
   const lineNo = +q.get('line') || 0, lineSong = lineNo ? songs.find(x => x.id === pre) : null;
+  const lesson = q.get('lesson') && typeof LESSONS !== 'undefined' ? LESSONS.find(x => x.id === q.get('lesson')) : null;
   if (T.needSong && !songs.length) {
     v.innerHTML = `<div class="hello"><h1>${T.name}</h1></div><div class="empty"><b>先添加一首歌</b>这个任务需要一首歌的资料。</div><a class="btn btn-primary btn-block" href="#/song-edit/new" style="margin-top:14px">添加歌曲</a>`; return;
   }
   v.innerHTML = `
     <div class="hello"><h1>${T.name}</h1><p>${T.desc}</p></div>
     ${task === 'summary' ? `<div class="field"><label>总结的时间范围</label><select id="aDays"><option value="7">最近 7 天</option><option value="30" selected>最近 30 天</option><option value="90">最近 90 天</option><option value="0">全部</option></select><p class="note">不选歌曲就总结全部歌曲；选了就只总结那一首。</p></div>` : ''}
+    ${task === 'qa' && lesson ? `<div class="card" style="background:var(--champagne-2);margin-bottom:12px"><div class="muted">关于基础课</div><b>第 ${lesson.ch} 章 · ${esc(lesson.title)}</b></div>` : ''}
     ${task === 'qa' && lineNo && lineSong ? `<div class="card" style="background:var(--champagne-2);margin-bottom:12px"><div class="muted">针对《${esc(lineSong.title)}》第 ${lineNo} 句</div><b>${esc((songLines(lineSong)[lineNo - 1] || {}).t || '')}</b></div>` : ''}
     ${task === 'qa' ? `<div class="field"><label>你的问题 <span class="req">*</span></label><textarea id="aQ" style="min-height:110px" placeholder="${lineNo ? '例如：这句的高音总是上不去，怎么唱更轻松？' : '例如：唱高音时嗓子发紧怎么办？'}"></textarea></div>` : ''}
     <div class="field"><label>${T.needSong ? '选择歌曲 <span class="req">*</span>' : '关联歌曲<small>选填，问题和某首歌有关时选</small>'}</label>
-      <select id="aSong">${T.needSong ? '' : '<option value="">不关联歌曲</option>'}${songs.map(s => `<option value="${s.id}" ${s.id === pre && (T.needSong || q.get('song')) ? 'selected' : ''}>${esc(s.title)}${s.artist ? ' - ' + esc(s.artist) : ''}</option>`).join('')}</select>
+      <select id="aSong">${T.needSong ? '' : '<option value="">不关联歌曲</option>'}${songs.map(s => `<option value="${s.id}" ${s.id === pre && (T.needSong || q.get('song')) && !lesson ? 'selected' : ''}>${esc(s.title)}${s.artist ? ' - ' + esc(s.artist) : ''}</option>`).join('')}</select>
       <div id="songHint" class="note"></div></div>
     <div class="card" style="padding:6px 16px;margin-bottom:16px">
       <label class="item" style="align-items:center"><input type="checkbox" id="aLyr" checked style="width:24px;height:24px;accent-color:var(--olive)"><div class="grow">带上歌词和和弦<span class="when">AI 才能指出具体哪一句</span></div></label>
@@ -247,8 +250,8 @@ async function renderAINew(v) {
     const reqId = 'LZ' + Date.now().toString(36).toUpperCase();
     if (task === 'line_guide' && !(song && song.lyrics && song.lyrics.trim())) { toast('这首歌还没有歌词，先补歌词才能逐句讲解'); return; }
     const ln = lineSong && song && song.id === lineSong.id ? lineNo : 0;
-    const prompt = buildPrompt(task, song, { reqId, withLyrics: task === 'line_guide' || $('aLyr').checked, withMine: $('aMine').checked, extra: $('aExtra').value.trim(), question, notes, dataSummary, lineNo: ln });
-    await AIRec.put({ id: reqId, task, songId: songId || null, question, lineNo: ln || null, prompt, status: 'waiting', createdAt: nowISO() });
+    const prompt = buildPrompt(task, song, { reqId, withLyrics: task === 'line_guide' || $('aLyr').checked, withMine: $('aMine').checked, extra: $('aExtra').value.trim(), question, notes, dataSummary, lineNo: ln, lesson });
+    await AIRec.put({ id: reqId, task, songId: songId || null, question, lineNo: ln || null, lessonId: lesson ? lesson.id : null, prompt, status: 'waiting', createdAt: nowISO() });
     location.replace('#/ai-rec/' + reqId + '?new=1');
   };
 }
