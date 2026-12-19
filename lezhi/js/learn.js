@@ -341,6 +341,14 @@ async function renderLearn(v) {
         ${curHere ? `<div class="remind">正在练方案第 ${stepNo(curStep)} 步：${esc(curStep.title)}</div>` : remind ? `<div class="remind">提醒：这句在方案第 ${stepNo(remind)} 步「${esc(remind.title)}」里 —— ${esc(remind.how)}</div>` : ''}
         <div class="btn-row"><button class="btn btn-ghost" id="prevLine" ${cur ? '' : 'disabled'}>‹ 上一句</button><button class="btn btn-ghost" id="nextLine" ${next ? '' : 'disabled'}>下一句 ›</button></div>
       </div>
+      <div class="card"><h3 class="ct">听这句</h3>
+        ${!au ? `<p class="muted" style="margin:0 0 10px">还没有原唱音频，上传后可以单句听、跟唱。</p><a class="btn btn-soft" href="#/song-edit/${encodeURIComponent(s.id)}?focus=audio">上传原唱</a>`
+        : !T ? `<p class="muted" style="margin:0 0 10px">${timingStale ? '歌词改过了，原来对好的时间不能用了，需要重新对一遍。' : '单句播放需要先给每句对上时间：跟着原唱听一遍，每句开始时点一下。'}</p><div class="btn-row" style="margin-top:0"><button class="btn btn-primary" id="alignBtn">开始对齐</button></div>`
+        : `<div class="btn-row" style="margin-top:0"><button class="btn btn-primary" id="playLine">${ICON.play.replace('<svg', '<svg class="bi"')} 听这句原唱</button></div>
+          <div class="opt"><span>单句循环</span><button class="switch ${P.loop ? 'on' : ''}" id="loopSw" aria-label="单句循环"><i></i></button></div>
+          ${rateHTML()}${volHTML()}
+          <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">${T.starts[cur] == null ? '<span class="note" style="margin:0">这一句还没对上时间。</span>' : ''}<button class="mini-btn" id="nudgeBtn">这句时间不准？</button><button class="mini-btn" id="alignBtn">重新对齐</button></div>`}
+      </div>
       <div class="card guide">
         <h3 class="ct">这句怎么唱 ${g && g.level ? `<span class="chip">${esc(g.level)}</span>` : ''}</h3>
         ${g ? `<p class="g-how">${esc(g.how)}${g.uncertain ? ' <span class="chip" style="background:#FBF1DC;color:#A0722C">AI 不确定</span>' : ''}</p>
@@ -348,14 +356,6 @@ async function renderLearn(v) {
         : G ? '<p class="muted" style="margin:0">AI 的讲解里没有这一句，可以单独问问 AI。</p>'
         : `<p class="muted" style="margin:0">${s.lineGuide ? '歌词改过了，原来的讲解对不上了，可以重新生成。' : '让 AI 一次讲解整首歌：每句怎么唱、在哪换气、哪个字要注意。'}</p>`}
         <div class="btn-row">${G ? '' : `<a class="btn btn-soft" href="#/ai-new/line_guide?song=${encodeURIComponent(s.id)}">AI 逐句讲解</a>`}<a class="btn btn-ghost" href="#/ai-new/qa?song=${encodeURIComponent(s.id)}&line=${cur + 1}">问 AI 这句</a></div>
-      </div>
-      <div class="card"><h3 class="ct">听</h3>
-        ${!au ? `<p class="muted" style="margin:0 0 10px">还没有原唱音频，上传后可以单句听、跟唱。</p><a class="btn btn-soft" href="#/song-edit/${encodeURIComponent(s.id)}?focus=audio">上传原唱</a>`
-        : !T ? `<p class="muted" style="margin:0 0 10px">${timingStale ? '歌词改过了，原来对好的时间不能用了，需要重新对一遍。' : '单句播放需要先给每句对上时间：跟着原唱听一遍，每句开始时点一下。'}</p><div class="btn-row" style="margin-top:0"><button class="btn btn-primary" id="alignBtn">开始对齐</button></div>`
-        : `<div class="btn-row" style="margin-top:0"><button class="btn btn-primary" id="playLine">${ICON.play.replace('<svg', '<svg class="bi"')} 听原唱</button></div>
-          <div class="opt"><span>单句循环</span><button class="switch ${P.loop ? 'on' : ''}" id="loopSw" aria-label="单句循环"><i></i></button></div>
-          ${rateHTML()}${volHTML()}
-          <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">${T.starts[cur] == null ? '<span class="note" style="margin:0">这一句还没对上时间。</span>' : ''}<button class="mini-btn" id="nudgeBtn">这句时间不准？</button><button class="mini-btn" id="alignBtn">重新对齐</button></div>`}
       </div>
       <div class="card">
         <details class="tips"${tips.length ? '' : ''}><summary>学习提示${tips.length ? `（${tips.length}）` : ''}</summary>${tips.length ? `<ul class="tight">${tips.join('')}</ul>` : '<p class="muted" style="margin:8px 0 0">这句还没有提示。可以在 AI 乐知生成学习方案，或者自己写笔记。</p>'}</details>
@@ -372,7 +372,7 @@ async function renderLearn(v) {
     $('nextLine').onclick = () => { if (Rec.r) return toast('先停止录音'); go('line', cur + 1); };
     if ($('alignBtn')) $('alignBtn').onclick = alignSheet;
     if ($('playLine')) {
-      P.paint = () => { const b = $('playLine'); if (b) b.innerHTML = (P.mode === 'seg' ? ICON.pause.replace('<svg', '<svg class="bi"') + ' 停止' : ICON.play.replace('<svg', '<svg class="bi"') + ' 听原唱'); };
+      P.paint = () => { const b = $('playLine'); if (b) b.innerHTML = (P.mode === 'seg' ? ICON.pause.replace('<svg', '<svg class="bi"') + ' 停止' : ICON.play.replace('<svg', '<svg class="bi"') + ' 听这句原唱'); };
       $('playLine').onclick = () => { if (P.mode === 'seg') stopPlay(); else playSeg(cur); };
       $('loopSw').onclick = () => { P.loop = !P.loop; if (P.mode === 'seg' && !Rec.r) P.segLoop = P.loop; LS.set('learn.loop', P.loop); $('loopSw').classList.toggle('on', P.loop); toast(P.loop ? '单句循环：开' : '单句循环：关'); };
       $('nudgeBtn').onclick = nudgeSheet;

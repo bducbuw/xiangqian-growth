@@ -1,8 +1,8 @@
 // 乐知 Service Worker —— 网络优先，离线时用缓存
-const CACHE_NAME = 'lezhi-v17';
+const CACHE_NAME = 'lezhi-v18';
 const ASSETS = [
-  './', './index.html', './manifest.webmanifest?v=17',
-  './css/app.css?v=17', './js/store.js?v=17', './js/check.js?v=17', './js/compress.js?v=17', './js/songs.js?v=17', './js/ai.js?v=17', './js/learn.js?v=17', './js/audio.js?v=17', './js/courses.js?v=17', './js/practice.js?v=17', './js/piano.js?v=17', './js/me.js?v=17', './js/app.js?v=17',
+  './', './index.html', './manifest.webmanifest?v=18',
+  './css/app.css?v=18', './js/store.js?v=18', './js/check.js?v=18', './js/compress.js?v=18', './js/songs.js?v=18', './js/ai.js?v=18', './js/learn.js?v=18', './js/audio.js?v=18', './js/courses.js?v=18', './js/practice.js?v=18', './js/piano.js?v=18', './js/me.js?v=18', './js/app.js?v=18',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'
 ];
 self.addEventListener('install', e => {
