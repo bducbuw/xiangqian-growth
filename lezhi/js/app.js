@@ -1,5 +1,5 @@
 /* 乐知 V1.0 · 主程序（阶段 0 设备检测 + 阶段 1 首页） */
-const APP_VER = '0.8.1';
+const APP_VER = '0.9';
 const view = document.getElementById('view');
 
 /* ---------- 通用 ---------- */
@@ -57,9 +57,9 @@ const ICON = {
 };
 
 /* ---------- 路由 ---------- */
-const ROUTES = { home: renderHome, courses: renderCourses, songs: renderSongs, song: renderSongDetail, 'song-edit': renderSongEdit, learn: renderLearn, me: renderMe, check: renderCheck, ai: renderAI, 'ai-new': renderAINew, 'ai-rec': renderAIRec, 'ai-import': renderAIImport, piano: renderPiano, practice: renderPractice, lesson: renderLesson };
-const TAB_OF = { home: 'home', courses: 'courses', songs: 'songs', song: 'songs', 'song-edit': 'songs', learn: 'songs', me: 'me', check: 'me', ai: 'home', 'ai-new': 'home', 'ai-rec': 'home', 'ai-import': 'home', piano: 'home', practice: 'home', lesson: 'courses' };
-const TITLE_OF = { home: '乐知', courses: '基础课', songs: '我的歌曲', song: '歌曲详情', 'song-edit': '歌曲资料', learn: '歌曲学习', me: '我的', check: '设备检测', ai: 'AI 乐知', 'ai-new': 'AI 乐知', 'ai-rec': 'AI 乐知', 'ai-import': 'AI 乐知', piano: '弹唱空间', practice: '随心练习', lesson: '基础课程' };
+const ROUTES = { home: renderHome, courses: renderCourses, songs: renderSongs, song: renderSongDetail, 'song-edit': renderSongEdit, learn: renderLearn, me: renderMe, check: renderCheck, ai: renderAI, 'ai-new': renderAINew, 'ai-rec': renderAIRec, 'ai-import': renderAIImport, piano: renderPiano, works: renderWorks, records: renderRecords, backup: renderBackup, trash: renderTrash, practice: renderPractice, lesson: renderLesson };
+const TAB_OF = { home: 'home', courses: 'courses', songs: 'songs', song: 'songs', 'song-edit': 'songs', learn: 'songs', me: 'me', check: 'me', ai: 'home', 'ai-new': 'home', 'ai-rec': 'home', 'ai-import': 'home', piano: 'home', practice: 'home', lesson: 'courses', works: 'me', records: 'me', backup: 'me', trash: 'me' };
+const TITLE_OF = { home: '乐知', courses: '基础课', songs: '我的歌曲', song: '歌曲详情', 'song-edit': '歌曲资料', learn: '歌曲学习', me: '我的', check: '设备检测', ai: 'AI 乐知', 'ai-new': 'AI 乐知', 'ai-rec': 'AI 乐知', 'ai-import': 'AI 乐知', piano: '弹唱空间', practice: '随心练习', lesson: '基础课程', works: '我的作品', records: '学习记录', backup: '备份与恢复', trash: '回收站' };
 let current = null;
 function route() {
   const name = parseHash().name;
@@ -81,6 +81,7 @@ function route() {
   fn(view);
 }
 window.addEventListener('hashchange', route);
+setTimeout(() => Trash.sweep(), 3000);
 window.addEventListener('scroll', () => document.querySelector('.topbar').classList.toggle('scrolled', scrollY > 4), { passive: true });
 document.getElementById('aiBtn').onclick = () => { location.hash = '#/ai'; };
 document.getElementById('miniPlay').onclick = () => Mini.toggle();
@@ -179,6 +180,9 @@ async function renderMe(v) {
   const fs = LS.get('fontSize', 'm');
   let usage = '';
   try { if (navigator.storage && navigator.storage.estimate) { const e = await navigator.storage.estimate(); usage = '已用 ' + fmtBytes(e.usage); } } catch (e) {}
+  const nW = (await DB.all('works')).filter(w => !w.deleted).length, nT = await DB.count('trash'), lastBk = LS.get('lastBackup', null);
+  const now0 = new Date(), wk0 = new Date(now0.getFullYear(), now0.getMonth(), now0.getDate() - (now0.getDay() + 6) % 7).toISOString();
+  const wkSec = (await DB.all('records')).filter(r => !r.deleted && (r.startedAt || r.createdAt || '') >= wk0).reduce((n, r) => n + (r.seconds || 0), 0);
   v.innerHTML = `
     <div class="me-head"><div class="avatar">${esc((profile.nickname || '乐').slice(0, 1))}</div><div><b style="font-size:1.15rem">${esc(profile.nickname || '乐知用户')}</b><div style="color:var(--ink-3);font-size:.86rem">个人资料全部选填</div></div></div>
 
@@ -191,16 +195,17 @@ async function renderMe(v) {
 
     <div class="sec-title"><h2>我的内容</h2></div>
     <div class="list">
-      <div class="row"><div class="grow"><div class="t">我的作品</div><div class="d">阶段 6 完成</div></div><span class="chev">›</span></div>
+      <a class="row" href="#/works"><div class="grow"><div class="t">我的作品</div><div class="d">${nW ? nW + ' 段录音' : '录下来的演唱和弹唱'}</div></div><span class="chev">›</span></a>
       <a class="row" href="#/songs"><div class="grow"><div class="t">我的歌曲</div></div><span class="chev">›</span></a>
-      <div class="row"><div class="grow"><div class="t">学习记录</div><div class="d">阶段 6 完成</div></div><span class="chev">›</span></div>
+      <a class="row" href="#/records"><div class="grow"><div class="t">学习记录</div><div class="d">${wkSec ? '本周练了 ' + fmtMin(wkSec) : '练了什么、练了多久'}</div></div><span class="chev">›</span></a>
       <button class="row" id="profileBtn"><div class="grow"><div class="t">个人资料</div><div class="d">称呼等，全部选填</div></div><span class="chev">›</span></button>
     </div>
 
     <div class="sec-title"><h2>设置与备份</h2></div>
     <div class="list">
       <a class="row" href="#/check"><div class="grow"><div class="t">设备功能检测</div><div class="d">录音、播放、保存是否正常</div></div><span class="chev">›</span></a>
-      <div class="row"><div class="grow"><div class="t">备份与恢复</div><div class="d">阶段 6 完成 · 本地存储${usage ? '，' + usage : ''}</div></div><span class="chev">›</span></div>
+      <a class="row" href="#/backup"><div class="grow"><div class="t">备份与恢复</div><div class="d">${lastBk ? '上次备份 ' + fmtWhen(lastBk.at) : '还没有备份过'}${usage ? ' · ' + usage : ''}</div></div>${!lastBk && nW ? '<span class="chip practicing">建议备份</span>' : '<span class="chev">›</span>'}</a>
+      <a class="row" href="#/trash"><div class="grow"><div class="t">回收站</div><div class="d">${nT ? nT + ' 项，' : ''}删除的内容保留 30 天</div></div><span class="chev">›</span></a>
       <button class="row" id="updBtn"><div class="grow"><div class="t">检查更新</div><div class="d">当前版本 ${APP_VER}</div></div><span class="chev">›</span></button>
     </div>
 
@@ -269,7 +274,7 @@ async function loadDemo() {
 async function clearDemo() {
   const l = LS.get('lastLearn'); if (l && l.demo) LS.del('lastLearn');
   const ws = await DB.all('works'); for (const w of ws) if (w.demo) await DB.del('works', w.id);
-  await DB.del('songs', 'demo_song'); await DB.del('trash', 'trash_demo_song'); await DB.del('files', 'demo_audio'); LS.del('learnPos.demo_song');
+  await DB.del('songs', 'demo_song'); await DB.del('trash', 'trash_demo_song'); await DB.del('trash', 'trash_songs_demo_song'); await DB.del('files', 'demo_audio'); LS.del('learnPos.demo_song');
   for (const r of await DB.all('records')) if (r.songId === 'demo_song') await DB.del('records', r.id);
   for (const w of await DB.all('works')) if (w.songId === 'demo_song') await DB.del('works', w.id);
   for (const x of await DB.all('notes')) if (x.songId === 'demo_song') await DB.del('notes', x.id);

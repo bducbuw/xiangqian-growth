@@ -429,3 +429,18 @@ body.stage-mode main{max-width:none;padding:0}
 .dr-item{width:100%;text-align:left;background:#fff;border:0;border-bottom:1px solid #F1F0F5}
 body.stage-mode .mini{bottom:12px;left:auto;right:12px;width:min(340px,80vw);z-index:39}
 body.stage-mode .toast{bottom:24px}
+
+/* ---------- 阶段 6 我的 ---------- */
+.chips-row{display:flex;gap:8px;overflow-x:auto;margin:0 0 12px;padding-bottom:2px}
+.fchip{flex:none;min-height:38px;padding:0 14px;border-radius:999px;border:1px solid #DCD6EA;display:flex;align-items:center;font-size:.9rem;color:var(--ink-2)}
+.fchip.on{background:var(--olive);border-color:var(--olive);color:#fff;font-weight:600}
+.stat3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat3 div{background:var(--olive-l);border-radius:16px;padding:14px 8px;text-align:center}
+.stat3 b{display:block;font-size:1.05rem;color:var(--olive-d)}.stat3 span{font-size:.8rem;color:var(--ink-3)}
+.rec-item{width:100%;text-align:left;background:none;border:0;align-items:center}
+.bk-opt{display:flex;gap:12px;align-items:center;padding:6px 0 14px;border-bottom:1px solid #F1F0F5;margin-bottom:12px}
+.bk-opt p{margin:4px 0 0;color:var(--ink-3);font-size:.88rem;line-height:1.6}
+.bk-opt .btn{flex:none;padding:0 18px}
+.bk-sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+.bk-sum div{background:var(--champagne-2);border-radius:12px;padding:10px 6px;text-align:center}
+.bk-sum b{display:block;font-size:1.1rem}.bk-sum span{font-size:.78rem;color:var(--ink-3)}

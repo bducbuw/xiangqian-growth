@@ -68,7 +68,7 @@ async function renderLearn(v) {
   async function saveRecord() {
     if (sess.sec < 10 && !sess.recs) return;
     if (sess.sec >= 60 && sess.plays >= 3) markPracticed();
-    await DB.put('records', { id: sess.id, kind: 'song', songId: s.id, songTitle: s.title, seconds: sess.sec, lines: [...sess.lines].sort((a, b) => a - b), plays: sess.plays, recs: sess.recs, saved: sess.saved, startedAt: sess.startedAt, createdAt: sess.startedAt, updatedAt: nowISO() });
+    await DB.put('records', { id: sess.id, kind: 'song', songId: s.id, songTitle: s.title, seconds: sess.sec, lines: [...sess.lines].sort((a, b) => a - b), plays: sess.plays, recs: sess.recs, saved: sess.saved, startedAt: sess.startedAt, endedAt: nowISO(), createdAt: sess.startedAt, updatedAt: nowISO() });
   }
   function rememberPos() {
     const sub = tab === 'line' && N ? `逐句学习 · 第 ${lines[cur].p + 1} 段第 ${lines[cur].k + 1} 句` : { analysis: '歌曲分析', focus: '专项练习', full: '完整演唱', line: '逐句学习' }[tab];
@@ -252,7 +252,7 @@ async function renderLearn(v) {
     const ws = (await DB.all('works')).filter(w => w.songId === s.id && !w.deleted && (kind === 'line' ? w.kind === 'line' && w.lineIdx === cur : w.kind === 'full')).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     box.innerHTML = ws.length ? `<div class="muted" style="margin:14px 0 4px">${kind === 'line' ? '这一句的录音' : '完整演唱录音'} · ${ws.length} 段</div>` + ws.map(w => `<div class="item"><button class="play-round" data-tplay="${w.id}" aria-label="播放">${ICON.play}</button><div class="grow">${esc(w.mode === 'acc' ? '伴奏录音' : w.mode === 'quiet' ? '安静录音' : w.title)} · ${fmtDur(w.dur)}<span class="when">${fmtWhen(w.createdAt)}${w.note ? ' · ' + esc(w.note) : ''}</span></div><button class="mini-btn" data-wnote="${w.id}">备注</button><button class="mini-btn danger" data-wdel="${w.id}">删除</button></div>`).join('') : '';
     box.querySelectorAll('[data-tplay]').forEach(b => b.onclick = () => { if (b.classList.contains('on')) { stopTake(); return; } const w = ws.find(x => x.id === b.dataset.tplay); playBlob(w.blob, b); });
-    box.querySelectorAll('[data-wdel]').forEach(b => b.onclick = async () => { if (!confirm('删除这段录音？删除后不能恢复。')) return; stopTake(); await DB.del('works', b.dataset.wdel); paintTakes(); toast('已删除'); });
+    box.querySelectorAll('[data-wdel]').forEach(b => b.onclick = async () => { if (!confirm('删除这段录音？会放进回收站，30 天内可以恢复。')) return; stopTake(); { const w = await DB.get('works', b.dataset.wdel); await Trash.put('works', w, '《' + s.title + '》' + (w.title || '录音')); } paintTakes(); toast('已删除'); });
     box.querySelectorAll('[data-wnote]').forEach(b => b.onclick = () => {
       const w = ws.find(x => x.id === b.dataset.wnote);
       openSheet(`<h3>录音备注</h3><input id="wn" maxlength="60" value="${esc(w.note || '')}" placeholder="例如：高音稳了一点" style="width:100%;min-height:52px;border:1px solid #D9D6E3;border-radius:14px;padding:0 14px"><div class="btn-row"><button class="btn btn-ghost" data-close>取消</button><button class="btn btn-primary" id="wnSave">保存</button></div>`, sw => {

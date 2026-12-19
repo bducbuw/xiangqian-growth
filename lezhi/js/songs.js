@@ -408,7 +408,7 @@ async function renderSongDetail(v) {
         closeSheet(); paintNotes(); toast('笔记已保存');
       };
       const del = w.querySelector('#noteDel');
-      if (del) del.onclick = async () => { if (!confirm('删除这条笔记？')) return; await DB.del('notes', nn.id); notes.splice(notes.indexOf(nn), 1); closeSheet(); paintNotes(); toast('已删除'); };
+      if (del) del.onclick = async () => { if (!confirm('删除这条笔记？会放进回收站，30 天内可以恢复。')) return; await Trash.put('notes', nn, '《' + s.title + '》的笔记：' + nn.text.slice(0, 20)); notes.splice(notes.indexOf(nn), 1); closeSheet(); paintNotes(); toast('已删除'); };
       setTimeout(() => w.querySelector('#noteTx').focus(), 200);
     });
   }
@@ -425,8 +425,7 @@ async function renderSongDetail(v) {
   $('delSong').onclick = () => openSheet(`<h3>删除《${esc(s.title)}》？</h3><p>歌曲会放进回收站，30 天内可以恢复。这首歌的录音作品不会被删除。</p>
     <div class="btn-row"><button class="btn btn-ghost" data-close>取消</button><button class="btn btn-danger" id="confirmDel">删除</button></div>`, w => {
     w.querySelector('#confirmDel').onclick = async () => {
-      s.deleted = true; s.deletedAt = nowISO(); await DB.put('songs', s);
-      await DB.put('trash', { id: 'trash_' + s.id, kind: 'song', refId: s.id, title: s.title, deletedAt: s.deletedAt, expireAt: new Date(Date.now() + 30 * 864e5).toISOString(), createdAt: s.deletedAt });
+      await Trash.put('songs', s, '《' + s.title + '》');
       const last = LS.get('lastLearn'); if (last && last.id === s.id) LS.del('lastLearn');
       closeSheet(); toast('已移到回收站'); location.replace('#/songs');
     };

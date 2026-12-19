@@ -237,7 +237,7 @@ async function renderPiano(v) {
     const ws = (await DB.all('works')).filter(w => w.kind === 'piano' && !w.deleted && (song ? w.songId === song.id : !w.songId)).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 10);
     box.innerHTML = ws.length ? `<div class="muted" style="margin:14px 0 4px">${song ? '这首歌的弹唱录音' : '钢琴录音'} · ${ws.length} 段</div>` + ws.map(w => `<div class="item"><button class="play-round" data-wp="${w.id}">${ICON.play}</button><div class="grow">${esc(w.title)} · ${fmtDur(w.dur)}<span class="when">${fmtWhen(w.createdAt)}${w.note ? ' · ' + esc(w.note) : ''}</span></div><button class="mini-btn danger" data-wd="${w.id}">删除</button></div>`).join('') : '';
     box.querySelectorAll('[data-wp]').forEach(b => b.onclick = () => { const w = ws.find(x => x.id === b.dataset.wp); Mini.play(w.blob, w.title + (w.songTitle ? ' ·《' + w.songTitle + '》' : '')); });
-    box.querySelectorAll('[data-wd]').forEach(b => b.onclick = async () => { if (!confirm('删除这段录音？删除后不能恢复。')) return; await DB.del('works', b.dataset.wd); paintWorks(); });
+    box.querySelectorAll('[data-wd]').forEach(b => b.onclick = async () => { if (!confirm('删除这段录音？会放进回收站，30 天内可以恢复。')) return; { const w = await DB.get('works', b.dataset.wd); await Trash.put('works', w, (w.songTitle ? '《' + w.songTitle + '》' : '') + (w.title || '录音')); } paintWorks(); });
   }
   $('stRec').onclick = () => { if (R.rec) recStop(); else if (R.take) openPane('rec'); else recStart(); };
   $('micSw').onclick = () => { if (R.rec) return; const on = !LS.get('piano.recMic', true); LS.set('piano.recMic', on); $('micSw').classList.toggle('on', on); };

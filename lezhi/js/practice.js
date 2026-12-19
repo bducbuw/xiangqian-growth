@@ -12,7 +12,7 @@ function trackSession(kind, ref, title) {
   const act = () => { s.last = Date.now(); };
   document.addEventListener('pointerdown', act);
   const tm = setInterval(() => { if (!document.hidden && Date.now() - s.last < 90000) s.sec++; }, 1000);
-  const save = async () => { if (s.sec < 15) return; await DB.put('records', { id: s.id, kind, ref, title, seconds: s.sec, count: s.count, startedAt: s.startedAt, createdAt: s.startedAt, updatedAt: nowISO() }); };
+  const save = async () => { if (s.sec < 15) return; await DB.put('records', { id: s.id, kind, ref, title, seconds: s.sec, count: s.count, startedAt: s.startedAt, endedAt: nowISO(), createdAt: s.startedAt, updatedAt: nowISO() }); };
   const onHide = () => { if (document.hidden) save(); };
   document.addEventListener('visibilitychange', onHide);
   s.end = () => { clearInterval(tm); document.removeEventListener('pointerdown', act); document.removeEventListener('visibilitychange', onHide); save(); };
