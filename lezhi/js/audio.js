@@ -172,11 +172,13 @@ function mountPiano(el, opt = {}) {
   let api = null;
   draw();
   api = {
-    shift(d) { st.base = Math.max(24, Math.min(84, st.base + d * 12)); LS.set('piano.base', st.base); draw(); return st.base; },
+    shift(d) { st.base = Math.max(24, Math.min(96 - 12 * st.octaves, st.base + d * 12)); LS.set('piano.base', st.base); draw(); return st.base; },
     center() { st.base = 48; LS.set('piano.base', 48); draw(); },
     toggleNames() { st.names = !st.names; LS.set('piano.names', st.names); draw(); return st.names; },
     highlight(ms) { el.querySelectorAll('.hl').forEach(k => k.classList.remove('hl')); (ms || []).forEach(m => { let x = m; while (x < st.base) x += 12; while (x > st.base + 12 * st.octaves) x -= 12; const k = el.querySelector(`[data-m="${x}"]`); if (k) k.classList.add('hl'); }); st.hl = ms; },
     flash(m) { const k = el.querySelector(`[data-m="${m}"]`); if (k) { k.classList.add('on'); setTimeout(() => k.classList.remove('on'), 400); } },
+    setOctaves(n) { if (n === st.octaves) return; st.octaves = n; if (st.base + 12 * n > 96) st.base = 96 - 12 * n; draw(); },
+    get octaves() { return st.octaves; },
     get base() { return st.base; }
   };
   return api;

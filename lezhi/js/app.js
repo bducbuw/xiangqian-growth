@@ -1,5 +1,5 @@
 /* 乐知 V1.0 · 主程序（阶段 0 设备检测 + 阶段 1 首页） */
-const APP_VER = '0.8';
+const APP_VER = '0.8.1';
 const view = document.getElementById('view');
 
 /* ---------- 通用 ---------- */
@@ -74,6 +74,7 @@ function route() {
   document.getElementById('aiBtn').hidden = name.startsWith('ai');
   if (window._lessonStop) { try { window._lessonStop(); } catch (e) {} window._lessonStop = null; }
   if (window._leave) { const f = window._leave; window._leave = null; try { f(); } catch (e) {} }
+  document.body.classList.remove('stage-mode');
   closeSheet(); Sound.stopAll('route'); freeURLs();
   view.innerHTML = '';
   window.scrollTo(0, 0);

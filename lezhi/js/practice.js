@@ -21,11 +21,12 @@ function trackSession(kind, ref, title) {
 
 async function renderPractice(v) {
   const { id } = parseHash();
-  if (id && PRACTICES[id]) return ({ ear: practiceEar, pitch: practicePitch, rhythm: practiceRhythm, piano: practicePiano })[id](v);
+  if (id === 'piano') { location.replace('#/piano?free=1&from=practice'); return; }
+  if (id && PRACTICES[id]) return ({ ear: practiceEar, pitch: practicePitch, rhythm: practiceRhythm })[id](v);
   const recs = (await DB.all('records')).filter(r => r.kind === 'practice');
   const lastOf = k => recs.filter(r => r.ref === k).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
   v.innerHTML = `<div class="hello"><h1>随心练习</h1><p>不用准备，进来就练。练多久都行，不计分。</p></div>
-    <div class="list">${Object.entries(PRACTICES).map(([k, p]) => { const l = lastOf(k); return `<a class="row" href="#/practice/${k}" style="min-height:84px"><span class="ic olive" style="flex:none;width:48px;height:48px;border-radius:14px;display:grid;place-items:center">${ICON[p.icon].replace('<svg', '<svg style="width:26px;height:26px;fill:none;stroke:var(--olive-d);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round"')}</span><div class="grow"><div class="t">${p.name}</div><div class="d" style="white-space:normal">${p.desc}${l ? ' · 上次 ' + fmtWhen(l.createdAt) : ''}</div></div><span class="chev">›</span></a>`; }).join('')}</div>
+    <div class="list">${Object.entries(PRACTICES).map(([k, p]) => { const l = lastOf(k); return `<a class="row" href="${k === 'piano' ? '#/piano?free=1&from=practice' : '#/practice/' + k}" style="min-height:84px"><span class="ic olive" style="flex:none;width:48px;height:48px;border-radius:14px;display:grid;place-items:center">${ICON[p.icon].replace('<svg', '<svg style="width:26px;height:26px;fill:none;stroke:var(--olive-d);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round"')}</span><div class="grow"><div class="t">${p.name}</div><div class="d" style="white-space:normal">${p.desc}${l ? ' · 上次 ' + fmtWhen(l.createdAt) : ''}</div></div><span class="chev">›</span></a>`; }).join('')}</div>
     <p class="note" style="margin-top:14px">戴蓝牙耳机时声音会有一点延迟，节奏练习建议用手机外放或有线耳机。</p>`;
 }
 function setTitle(t) { const tb = document.getElementById('topTitle').querySelector('button'); if (tb) tb.textContent = '‹ ' + t; }
@@ -176,27 +177,4 @@ function practiceRhythm(v) {
     $('tapRead').className = 'tn-read' + (Math.abs(ms) <= 50 ? ' ok' : '');
   };
   window._leave = () => { met.stop(); S.end(); };
-}
-
-/* ---------- 钢琴自由探索 ---------- */
-function practicePiano(v) {
-  setTitle('钢琴自由探索'); remember('piano');
-  const S = trackSession('practice', 'piano', '钢琴自由探索');
-  v.innerHTML = `<div class="hello"><h1>钢琴自由探索</h1><p>随手弹一弹。白键从左到右越来越高，do re mi 就在这里。</p></div>
-    <div class="piano-wrap" id="pianoBox"></div>
-    <div class="btn-row three"><button class="btn btn-ghost" id="oDown" style="padding:0 6px">‹ 低八度</button><button class="btn btn-ghost" id="oC" style="padding:0 6px">中央 C</button><button class="btn btn-ghost" id="oUp" style="padding:0 6px">高八度 ›</button></div>
-    <div class="card" style="margin-top:12px">
-      <div class="opt" style="margin-top:0"><span>音色</span><div class="seg small" id="toneSeg"><button data-t="soft" class="${LS.get('pianoTone', 'soft') === 'soft' ? 'on' : ''}">柔和</button><button data-t="bright" class="${LS.get('pianoTone', 'soft') === 'bright' ? 'on' : ''}">清亮</button></div></div>
-      <div class="opt"><span>显示音名</span><button class="switch ${LS.get('piano.names', true) ? 'on' : ''}" id="nameSw"><i></i></button></div>
-      <div class="opt"><span>试试弹这个</span><button class="mini-btn" id="demoScale">do re mi 音阶</button></div>
-      <p class="note" id="lastNote">&nbsp;</p>
-    </div>
-    <p class="note">更完整的钢琴、和弦和节拍器在弹唱空间（阶段 5）。</p>`;
-  const $ = x => document.getElementById(x);
-  const pn = mountPiano($('pianoBox'), { onNote: m => { S.count++; $('lastNote').textContent = '刚才弹的是 ' + midiName(m) + (SOLFA[m % 12] ? '（' + SOLFA[m % 12] + '）' : ''); } });
-  $('oDown').onclick = () => pn.shift(-1); $('oUp').onclick = () => pn.shift(1); $('oC').onclick = () => pn.center();
-  $('nameSw').onclick = () => $('nameSw').classList.toggle('on', pn.toggleNames());
-  $('toneSeg').querySelectorAll('button').forEach(b => b.onclick = () => { LS.set('pianoTone', b.dataset.t); $('toneSeg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); Audio2.note(60, 1); });
-  $('demoScale').onclick = () => { const c = pn.base; const sc = [0, 2, 4, 5, 7, 9, 11, 12]; const ctx = Audio2.ac(); sc.forEach((d, i) => { Audio2.note(c + d, 0.6, { at: ctx.currentTime + i * 0.45 }); setTimeout(() => pn.flash(c + d), i * 450); }); };
-  window._leave = () => S.end();
 }

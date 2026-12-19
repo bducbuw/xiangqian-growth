@@ -7,61 +7,105 @@ async function renderPiano(v) {
   if (q.get('free')) LS.del('piano.song');
   const songs = (await Songs.all()).filter(s => s.chords && chordTokens(s.chords).length);
   let song = q.get('song') ? await Songs.get(q.get('song')) : null;
-  if (!song && LS.get('piano.song')) { const x = await Songs.get(LS.get('piano.song')); if (x && x.chords) song = x; }
+  if (q.get('from') === 'practice') song = null;
+  else if (!song && LS.get('piano.song')) { const x = await Songs.get(LS.get('piano.song')); if (x && x.chords) song = x; }
   const sheet = song ? parseChordSheet(song.chords) : [];
   const steps = []; sheet.forEach((sec, si) => sec.rows.forEach((r, ri) => r.chords.forEach((c, ci) => { const pc = parseChord(c); if (pc) steps.push({ c, pc, lyric: r.lyric, sec: sec.name, si, ri, first: ci === 0 }); })));
   if (song) LS.set('piano.song', song.id);
-  LS.set('lastLearn', { type: 'piano', id: song ? song.id : '', title: song ? '《' + song.title + '》弹唱' : '弹唱空间', sub: song ? '跟着和弦弹唱' : '虚拟钢琴 · 和弦 · 节拍器', route: song ? '#/piano?song=' + encodeURIComponent(song.id) : '#/piano', at: nowISO() });
-  const S = trackSession('piano', song ? song.id : 'free', song ? song.title : '弹唱空间');
+  if (q.get('from') === 'practice') LS.set('lastLearn', { type: 'practice', id: 'piano', title: '钢琴自由探索', sub: '随手弹一弹，认识音的高低', route: '#/piano?free=1&from=practice', at: nowISO() });
+  else LS.set('lastLearn', { type: 'piano', id: song ? song.id : '', title: song ? '《' + song.title + '》弹唱' : '弹唱空间', sub: song ? '跟着和弦弹唱' : '虚拟钢琴 · 和弦 · 节拍器', route: song ? '#/piano?song=' + encodeURIComponent(song.id) : '#/piano', at: nowISO() });
+  const fromPractice = q.get('from') === 'practice';
+  const S = fromPractice ? trackSession('practice', 'piano', '钢琴自由探索') : trackSession('piano', song ? song.id : 'free', song ? song.title : '弹唱空间');
   let cur = Math.min(LS.get('piano.pos.' + (song ? song.id : ''), 0), Math.max(0, steps.length - 1));
   let key = LS.get('piano.key', 0), freeChord = null;
   const hasSong = !!(song && steps.length);
 
+  document.body.classList.add('stage-mode');
+  const PANES = [['chords', '和弦', hasSong ? '这首歌的全部和弦，点哪个跳到哪个' : '按调选常用和弦'], ['acc', '伴奏与节拍器', '速度、拍号、伴奏方式'], ['vol', '音量与音色', '钢琴、节拍器分开调'], ['rec', '弹唱录音', '录下来回放、保存'], ['song', '换一首歌', song ? '现在：《' + song.title + '》' : '不选歌就是自由弹']];
   v.innerHTML = `
-    <div class="hello" style="margin-bottom:10px"><h1>弹唱空间</h1>
-      <button class="song-chip" id="pickSong">${song ? `《${esc(song.title)}》的和弦 · 换一首` : songs.length ? '选一首有和弦的歌' : '先给歌曲补上和弦，就能跟着弹'}</button></div>
-    ${song && !steps.length ? `<div class="card" style="margin-bottom:12px"><p class="muted" style="margin:0">这首歌的和弦里没有认出标准写法（如 C、Am、G7）。可以在编辑页用「让 AI 帮你整理和弦」。</p></div>` : ''}
-    <div class="piano-wrap" id="pianoBox"></div>
-    <div class="btn-row three"><button class="btn btn-ghost" id="oDown">‹ 低八度</button><button class="btn btn-ghost" id="oC">中央 C</button><button class="btn btn-ghost" id="oUp">高八度 ›</button></div>
-
-    <div class="card chord-card" style="margin-top:12px">
-      ${hasSong ? `
-        <div class="cc-top"><span class="muted" id="ccSec"></span><span class="muted" id="ccPos"></span></div>
-        <div class="cc-now"><b id="ccName"></b><small id="ccNotes"></small></div>
-        <div class="cc-lyric" id="ccLyric"></div>
-        <div class="cc-next muted" id="ccNext"></div>
-        <div class="btn-row three"><button class="btn btn-ghost" id="ccPrev">‹ 上一个</button><button class="btn btn-primary" id="ccPlay">弹和弦</button><button class="btn btn-ghost" id="ccNextBtn">下一个 ›</button></div>
-        <details class="tips" style="margin-top:12px"><summary>全部和弦</summary><div id="ccAll"></div></details>`
-      : `<h3 class="ct">常用和弦 <select id="keySel" class="key-sel">${KEY_NAMES.map((k, i) => `<option value="${i}" ${i === key ? 'selected' : ''}>${k} 调</option>`).join('')}</select></h3><div class="chord-grid" id="chordGrid"></div><p class="note">点一下就弹，琴键上会标出这个和弦的音。</p>`}
+  <div class="stage">
+    <div class="st-bar">
+      <button class="st-btn" id="stBack" aria-label="返回">‹</button>
+      <div class="st-chord">
+        ${hasSong ? `<button class="st-btn" id="ccPrev" aria-label="上一个和弦">‹</button><button class="st-now" id="ccPlay"><b id="ccName"></b><small id="ccNotes"></small></button><button class="st-btn" id="ccNextBtn" aria-label="下一个和弦">›</button><div class="st-ly"><div id="ccLyric"></div><small id="ccNext"></small></div>`
+        : `<button class="st-now" id="freeNow"><b id="freeName">和弦</b><small id="freeNotes">从菜单里选</small></button><div class="st-ly"><div>自由弹奏</div><small>${song && !steps.length ? '这首歌的和弦没认出标准写法' : '菜单里可以选歌、选和弦'}</small></div>`}
+      </div>
+      <button class="st-pill" id="accBtn">伴奏</button>
+      <button class="st-rec" id="stRec" aria-label="录音"><i></i></button>
+      <button class="st-btn" id="menuBtn" aria-label="更多功能"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     </div>
-
-    <div class="card" style="margin-top:12px"><h3 class="ct">伴奏与节拍器</h3>
-      <div class="opt" style="margin-top:0"><span>速度</span><div style="display:flex;align-items:center;gap:8px"><button class="mini-btn" id="bDown">慢</button><b id="bpmV" style="min-width:86px;text-align:center"></b><button class="mini-btn" id="bUp">快</button></div></div>
-      <div class="opt"><span>每小节</span><div class="seg small" id="beatSeg">${[2, 3, 4].map(n => `<button data-b="${n}">${n} 拍</button>`).join('')}</div></div>
-      <div class="opt col"><span>伴奏方式</span><div class="seg small" id="patSeg"><button data-p="block">柱式</button><button data-p="arp">分解</button><button data-p="pulse">律动</button><button data-p="none">只要节拍</button></div></div>
-      ${hasSong ? `<div class="opt col"><span>每个和弦</span><div class="seg small" id="perSeg"><button data-n="1">1 小节</button><button data-n="0.5">半小节</button><button data-n="2">2 小节</button></div></div>` : ''}
-      <div class="opt"><span>节拍器声音</span><button class="switch" id="clickSw"><i></i></button></div>
-      <div class="beat-dots" id="dots"></div>
-      <button class="btn btn-primary btn-block" id="accBtn" style="margin-top:12px">开始</button>
-      <p class="note">${hasSong ? '开始后会按顺序自动换和弦，你跟着唱就行。' : '会一直弹当前选中的和弦。'}</p>
+    <div class="st-kb" id="pianoBox"></div>
+    <div class="st-foot"><button id="oDown">‹ 低八度</button><button id="oC">中央 C</button><button id="oUp">高八度 ›</button><span class="grow"></span><button id="rotBtn">横屏全屏</button></div>
+  </div>
+  <div class="st-rotate"><svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M3 9a9 9 0 0 1 4-5M21 15a9 9 0 0 1-4 5"/></svg><h2>钢琴需要横屏使用</h2><p>把手机横过来就能弹。如果没有自动转，打开系统的「自动旋转」，或点下面的按钮。</p><button class="btn btn-primary" id="rotBtn2">横屏全屏</button><button class="btn btn-ghost" id="stBack2">返回</button></div>
+  <div class="drawer-mask" id="drMask" hidden></div>
+  <aside class="drawer" id="drawer">
+    <div class="dr-head"><button class="st-btn" id="drBack" aria-label="返回菜单">‹</button><b id="drTitle">更多功能</b><button class="st-btn" id="drClose" aria-label="关闭">×</button></div>
+    <div class="dr-body">
+      <div class="dr-pane" data-pane="menu"><div class="list">${PANES.map(([k, n, d]) => `<button class="row dr-item" data-open="${k}"><div class="grow"><div class="t">${n}</div><div class="d">${esc(d)}</div></div><span class="chev">›</span></button>`).join('')}</div></div>
+      <div class="dr-pane" data-pane="chords" hidden>
+        ${hasSong ? `<div class="cc-top"><span class="muted" id="ccSec"></span><span class="muted" id="ccPos"></span></div><div id="ccAll"></div>`
+        : `<div class="opt" style="margin-top:0"><span>调</span><select id="keySel" class="key-sel">${KEY_NAMES.map((k, i) => `<option value="${i}" ${i === key ? 'selected' : ''}>${k} 调</option>`).join('')}</select></div><div class="chord-grid" id="chordGrid" style="margin-top:12px"></div><p class="note">点一下就弹，琴键上会标出这个和弦的音。</p><div class="opt"><span>试试弹这个</span><button class="mini-btn" id="scaleBtn">do re mi 音阶</button></div>`}
+      </div>
+      <div class="dr-pane" data-pane="acc" hidden>
+        <div class="opt" style="margin-top:0"><span>速度</span><div style="display:flex;align-items:center;gap:8px"><button class="mini-btn" id="bDown">慢</button><b id="bpmV" style="min-width:86px;text-align:center"></b><button class="mini-btn" id="bUp">快</button></div></div>
+        <div class="opt"><span>每小节</span><div class="seg small" id="beatSeg">${[2, 3, 4].map(n => `<button data-b="${n}">${n} 拍</button>`).join('')}</div></div>
+        <div class="opt col"><span>伴奏方式</span><div class="seg small" id="patSeg"><button data-p="block">柱式</button><button data-p="arp">分解</button><button data-p="pulse">律动</button><button data-p="none">只要节拍</button></div></div>
+        ${hasSong ? `<div class="opt col"><span>每个和弦</span><div class="seg small" id="perSeg"><button data-n="1">1 小节</button><button data-n="0.5">半小节</button><button data-n="2">2 小节</button></div></div>` : ''}
+        <div class="opt"><span>节拍器声音</span><button class="switch" id="clickSw"><i></i></button></div>
+        <div class="beat-dots" id="dots"></div>
+        <button class="btn btn-primary btn-block" id="accBtn2" style="margin-top:12px">开始伴奏</button>
+        <p class="note">${hasSong ? '开始后会按顺序自动换和弦，你跟着唱就行。' : '会一直弹当前选中的和弦。'}上方的「伴奏」按钮也能开关。</p>
+      </div>
+      <div class="dr-pane" data-pane="vol" hidden>
+        <div class="opt" style="margin-top:0"><span>钢琴</span><input type="range" id="volP" min="0" max="100" value="${Math.round(LS.get('vol.piano', 1) * 100)}"></div>
+        <div class="opt"><span>节拍器</span><input type="range" id="volC" min="0" max="100" value="${Math.round(LS.get('vol.click', 1) * 100)}"></div>
+        <div class="opt"><span>音色</span><div class="seg small" id="toneSeg"><button data-t="soft">柔和</button><button data-t="bright">清亮</button></div></div>
+        <div class="opt"><span>显示音名</span><button class="switch ${LS.get('piano.names', true) ? 'on' : ''}" id="nameSw"><i></i></button></div>
+      </div>
+      <div class="dr-pane" data-pane="rec" hidden>
+        <div class="opt" style="margin-top:0"><span>同时录我的声音</span><button class="switch ${LS.get('piano.recMic', true) ? 'on' : ''}" id="micSw"><i></i></button></div>
+        <p class="note" style="margin-top:6px">钢琴声直接录进去，很干净；打开后会再加上麦克风里你的歌声。上方红点也能开始和停止。</p>
+        <div id="pRec"></div><div id="pWorks"></div>
+      </div>
+      <div class="dr-pane" data-pane="song" hidden>
+        <p class="muted" style="margin-top:0">只列出已经有和弦的歌。</p>
+        <div class="list">${songs.map(x => `<a class="row" href="#/piano?song=${encodeURIComponent(x.id)}"><div class="grow"><div class="t">${esc(x.title)}${song && x.id === song.id ? '（当前）' : ''}</div><div class="d">${chordTokens(x.chords).length} 个和弦</div></div><span class="chev">›</span></a>`).join('') || '<div class="empty">还没有带和弦的歌。在歌曲编辑页补上和弦就会出现在这里。</div>'}</div>
+        <a class="btn btn-ghost btn-block" href="#/piano?free=1" style="margin-top:12px">不选歌，自由弹</a>
+      </div>
     </div>
-
-    <div class="card" style="margin-top:12px"><h3 class="ct">音量</h3>
-      <div class="opt" style="margin-top:0"><span>钢琴</span><input type="range" id="volP" min="0" max="100" value="${Math.round(LS.get('vol.piano', 1) * 100)}"></div>
-      <div class="opt"><span>节拍器</span><input type="range" id="volC" min="0" max="100" value="${Math.round(LS.get('vol.click', 1) * 100)}"></div>
-      <div class="opt"><span>音色</span><div class="seg small" id="toneSeg"><button data-t="soft">柔和</button><button data-t="bright">清亮</button></div></div>
-      <div class="opt"><span>显示音名</span><button class="switch ${LS.get('piano.names', true) ? 'on' : ''}" id="nameSw"><i></i></button></div>
-    </div>
-
-    <div class="card" style="margin-top:12px"><h3 class="ct">弹唱录音</h3>
-      <div class="opt" style="margin-top:0"><span>同时录我的声音</span><button class="switch ${LS.get('piano.recMic', true) ? 'on' : ''}" id="micSw"><i></i></button></div>
-      <p class="note" style="margin-top:6px">钢琴声直接录进去，很干净；打开后会再加上麦克风里你的歌声。</p>
-      <div id="pRec"></div><div id="pWorks"></div>
-    </div>`;
+  </aside>`;
   const $ = x => document.getElementById(x);
 
   // 钢琴
-  const pn = mountPiano($('pianoBox'), { onNote: () => { S.count++; } });
+  const octs = () => 3;
+  const pn = mountPiano($('pianoBox'), { octaves: octs(), onNote: () => { S.count++; } });
+  const onResize = () => pn.setOctaves(octs());
+  addEventListener('resize', onResize);
+  // 抽屉
+  const openPane = name => {
+    $('drawer').classList.add('open'); $('drMask').hidden = false;
+    v.querySelectorAll('.dr-pane').forEach(p => p.hidden = p.dataset.pane !== name);
+    const P = PANES.find(x => x[0] === name); $('drTitle').textContent = P ? P[1] : '更多功能'; $('drBack').style.visibility = name === 'menu' ? 'hidden' : 'visible';
+  };
+  const closeDrawer = () => { $('drawer').classList.remove('open'); $('drMask').hidden = true; };
+  $('menuBtn').onclick = () => openPane('menu');
+  $('drBack').onclick = () => openPane('menu'); $('drClose').onclick = closeDrawer; $('drMask').onclick = closeDrawer;
+  v.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openPane(b.dataset.open));
+  $('stBack').onclick = () => { if (history.length > 1) history.back(); else location.hash = fromPractice ? '#/practice' : '#/home'; };
+  // 横屏全屏
+  const isFull = () => !!document.fullscreenElement;
+  const paintRot = () => { $('rotBtn').textContent = isFull() ? '退出全屏' : '横屏全屏'; };
+  $('rotBtn').onclick = async () => {
+    if (isFull()) { try { screen.orientation && screen.orientation.unlock && screen.orientation.unlock(); } catch (e) {} document.exitFullscreen().catch(() => {}); return; }
+    try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch (e) {}
+    try { await screen.orientation.lock('landscape'); } catch (e) { toast('请把手机横过来，并打开系统的自动旋转'); }
+  };
+  document.addEventListener('fullscreenchange', paintRot);
+  // 安装到桌面的乐知可直接锁横屏；不行时显示「横屏全屏」按钮
+  try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}); } catch (e) {}
+  $('rotBtn2').onclick = () => $('rotBtn').onclick();
+  $('stBack2').onclick = () => $('stBack').onclick();
   $('oDown').onclick = () => pn.shift(-1); $('oUp').onclick = () => pn.shift(1); $('oC').onclick = () => pn.center();
   $('nameSw').onclick = () => $('nameSw').classList.toggle('on', pn.toggleNames());
   const segOn = (id, attr, val) => $(id) && $(id).querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset[attr] === String(val)));
@@ -98,8 +142,10 @@ async function renderPiano(v) {
     const DIA = [[0, ''], [2, 'm'], [4, 'm'], [5, ''], [7, ''], [9, 'm'], [7, '7'], [2, 'm7'], [5, 'maj7']];
     const paintGrid = () => {
       $('chordGrid').innerHTML = DIA.map(([d, qq]) => { const n = KEY_NAMES[(key + d) % 12] + qq; return `<button class="cbtn ${freeChord && freeChord.name === n ? 'on' : ''}" data-c="${n}"><b>${n}</b><small>${noteNames(parseChord(n))}</small></button>`; }).join('');
-      $('chordGrid').querySelectorAll('.cbtn').forEach(b => b.onclick = () => { freeChord = parseChord(b.dataset.c); playChord(freeChord); pn.highlight([freeChord.bass, ...freeChord.notes]); S.count++; paintGrid(); });
+      $('chordGrid').querySelectorAll('.cbtn').forEach(b => b.onclick = () => { freeChord = parseChord(b.dataset.c); playChord(freeChord); pn.highlight([freeChord.bass, ...freeChord.notes]); S.count++; paintGrid(); $('freeName').textContent = freeChord.name; $('freeNotes').textContent = noteNames(freeChord); });
     };
+    $('freeNow').onclick = () => { if (freeChord) { playChord(freeChord); S.count++; } else openPane('chords'); };
+    $('scaleBtn').onclick = () => { closeDrawer(); const c = pn.base + (pn.octaves >= 3 ? 12 : 0); const ctx = Audio2.ac(); [0, 2, 4, 5, 7, 9, 11, 12].forEach((d, i) => { Audio2.note(c + d, 0.6, { at: ctx.currentTime + 0.3 + i * 0.45 }); setTimeout(() => pn.flash(c + d), 300 + i * 450); }); };
     $('keySel').onchange = e => { key = +e.target.value; LS.set('piano.key', key); freeChord = null; pn.highlight([]); paintGrid(); };
     paintGrid();
   }
@@ -128,13 +174,15 @@ async function renderPiano(v) {
     if (pat === 'arp') { const seq = [pc.bass, ...pc.notes, ...pc.notes.slice(1, -1).reverse()]; const i0 = (k * 2) % seq.length; Audio2.note(seq[i0], beatLen * 1.2, { at, vol: .7 }); Audio2.note(seq[(i0 + 1) % seq.length], beatLen * 1.2, { at: at + beatLen / 2, vol: .6 }); }
     if (pat === 'pulse') { if (k % acc.beats === 0) Audio2.note(pc.bass, beatLen * 0.9, { at, vol: .9 }); else pc.notes.forEach(m => Audio2.note(m, beatLen * 0.45, { at, vol: .5 })); }
   };
-  function stopAcc(msg) { acc.stop(); $('accBtn') && ($('accBtn').textContent = '开始'); v.querySelectorAll('#dots i').forEach(d => d.classList.remove('on')); if (msg) toast(msg); }
+  function stopAcc(msg) { acc.stop(); paintAccBtn(); v.querySelectorAll('#dots i').forEach(d => d.classList.remove('on')); if (msg) toast(msg); }
   $('accBtn').onclick = () => {
     if (acc.running) return stopAcc();
-    if (!hasSong && !freeChord && pat !== 'none') { toast('先点一个和弦'); return; }
+    if (!hasSong && !freeChord && pat !== 'none') { toast('先选一个和弦'); openPane('chords'); return; }
     Mini.stop(); inChord = 0; if (hasSong && cur >= steps.length - 1) { cur = 0; paintStep(); }
-    acc.start(); $('accBtn').textContent = '停止'; S.count++;
+    acc.start(); paintAccBtn(); S.count++;
   };
+  $('accBtn2').onclick = () => { $('accBtn').onclick(); if (acc.running) closeDrawer(); };
+  function paintAccBtn() { if (!$('accBtn')) return; $('accBtn').textContent = acc.running ? '停止' : '伴奏'; $('accBtn').classList.toggle('on', acc.running); $('accBtn2').textContent = acc.running ? '停止伴奏' : '开始伴奏'; }
 
   // 弹唱录音：钢琴声从内部直接录（干净），可选再混入麦克风
   const R = { rec: null, chunks: [], t0: 0, mic: null, micSrc: null, dest: null, take: null, timer: 0 };
@@ -163,7 +211,7 @@ async function renderPiano(v) {
     if (!blob.size || dur < 1) { R.take = null; toast('录音太短，没有保留'); paintRec(); return; }
     R.take = { blob, dur, mic: LS.get('piano.recMic', true) };
     if (R.autoSave) { saveTake(true); return; }
-    paintRec(); if (int) toast('录音中断了，已保留前面 ' + fmtDur(dur));
+    paintRec(); openPane('rec'); if (int) toast('录音中断了，已保留前面 ' + fmtDur(dur));
   }
   async function saveTake(auto, note) {
     const k = R.take; if (!k) return;
@@ -172,6 +220,7 @@ async function renderPiano(v) {
   }
   function paintRec() {
     const box = $('pRec'); if (!box) return;
+    $('stRec').classList.toggle('on', !!R.rec);
     if (R.rec) { box.innerHTML = `<div class="rec-live"><span class="rec-dot"></span><span id="prT" class="rec-time" style="font-size:1.6rem;margin:0">0:00</span></div><button class="rec-big on" id="prBtn" aria-label="停止"><i></i></button><p class="note" style="text-align:center">正在录，弹完点停止</p>`; $('prBtn').onclick = () => recStop(); return; }
     if (R.take) {
       box.innerHTML = `<div class="take"><b>${R.take.mic ? '弹唱（带人声）' : '钢琴'} · ${fmtDur(R.take.dur)}</b><input id="prNote" maxlength="60" placeholder="加个备注（可不填）"><div class="btn-row"><button class="btn btn-soft" id="prPlay">回放</button><button class="btn btn-primary" id="prSave">保存</button></div><div class="btn-row" style="margin-top:8px"><button class="btn btn-ghost" id="prDel" style="color:var(--danger)">删除</button></div></div>`;
@@ -190,14 +239,10 @@ async function renderPiano(v) {
     box.querySelectorAll('[data-wp]').forEach(b => b.onclick = () => { const w = ws.find(x => x.id === b.dataset.wp); Mini.play(w.blob, w.title + (w.songTitle ? ' ·《' + w.songTitle + '》' : '')); });
     box.querySelectorAll('[data-wd]').forEach(b => b.onclick = async () => { if (!confirm('删除这段录音？删除后不能恢复。')) return; await DB.del('works', b.dataset.wd); paintWorks(); });
   }
+  $('stRec').onclick = () => { if (R.rec) recStop(); else if (R.take) openPane('rec'); else recStart(); };
   $('micSw').onclick = () => { if (R.rec) return; const on = !LS.get('piano.recMic', true); LS.set('piano.recMic', on); $('micSw').classList.toggle('on', on); };
   paintRec(); paintWorks();
 
-  // 换歌
-  $('pickSong').onclick = () => openSheet(`<h3>选一首歌</h3><p class="muted">只列出已经有和弦的歌。</p>
-    <div class="list">${songs.map(s => `<a class="row" href="#/piano?song=${encodeURIComponent(s.id)}"><div class="grow"><div class="t">${esc(s.title)}</div><div class="d">${chordTokens(s.chords).length} 个和弦</div></div><span class="chev">›</span></a>`).join('') || '<div class="empty">还没有带和弦的歌。在歌曲编辑页补上和弦就会出现在这里。</div>'}</div>
-    <div class="btn-row"><a class="btn btn-ghost" href="#/piano?free=1" id="freeLink">不选歌，自由弹</a><button class="btn btn-ghost" data-close>关闭</button></div>`, w => { w.querySelector('#freeLink').onclick = () => LS.del('piano.song'); });
-
   const unsub = Sound.onStop(r => { if (r === 'route') return; stopAcc(); if (R.rec) recStop(true); });
-  window._leave = () => { unsub(); stopAcc(); if (R.rec) { R.autoSave = true; recStop(true); } else if (R.take) saveTake(true); S.end(); };
+  window._leave = () => { unsub(); removeEventListener('resize', onResize); document.removeEventListener('fullscreenchange', paintRot); document.body.classList.remove('stage-mode'); try { screen.orientation.unlock(); } catch (e) {} if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); stopAcc(); if (R.rec) { R.autoSave = true; recStop(true); } else if (R.take) saveTake(true); S.end(); };
 }
