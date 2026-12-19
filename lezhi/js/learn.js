@@ -356,7 +356,6 @@ async function renderLearn(v) {
           ${rateHTML()}${volHTML()}
           <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">${T.starts[cur] == null ? '<span class="note" style="margin:0">这一句还没对上时间。</span>' : ''}<button class="mini-btn" id="nudgeBtn">这句时间不准？</button><button class="mini-btn" id="alignBtn">重新对齐</button></div>`}
       </div>
-      <div class="card" id="recCard"><h3 class="ct">跟唱录音</h3>${recModeHTML()}<div id="recBox" data-kind="line"></div><div id="takeList" data-kind="line"></div></div>
       <div class="card">
         <details class="tips"${tips.length ? '' : ''}><summary>学习提示${tips.length ? `（${tips.length}）` : ''}</summary>${tips.length ? `<ul class="tight">${tips.join('')}</ul>` : '<p class="muted" style="margin:8px 0 0">这句还没有提示。可以在 AI 乐知生成学习方案，或者自己写笔记。</p>'}</details>
         <div class="btn-row"><button class="btn btn-ghost" id="diffBtn">${d ? '已记为难点' : '记为难点'}</button><button class="btn btn-ghost" id="lnNoteBtn">写笔记</button></div>
@@ -414,7 +413,7 @@ async function renderLearn(v) {
       if (l.p !== lastP) { html += `<div class="muted" style="margin:12px 0 4px">${esc(secName(l.i))}</div>`; lastP = l.p; }
       html += `<button class="pick ${l.i === cur ? 'on' : ''}" data-i="${l.i}"><span class="n">${l.i + 1}</span><span class="grow">${esc(l.t)}</span>${lineDiff(l.i) ? '<span class="chip" style="background:#FBF1DC;color:#A0722C">难点</span>' : ''}${lineDone(l.i) ? '<span class="ok">✓</span>' : ''}</button>`;
     });
-    openSheet(`<h3>选一句来练</h3><p class="note" style="margin:0">✓ 表示练过（录过音或听过 3 遍以上）</p>${html}`, w => {
+    openSheet(`<h3>选一句来练</h3><p class="note" style="margin:0">✓ 表示练过（听过 3 遍以上）</p>${html}`, w => {
       w.querySelectorAll('.pick').forEach(b => b.onclick = () => { closeSheet(); go('line', +b.dataset.i); });
       setTimeout(() => { const on = w.querySelector('.pick.on'); on && on.scrollIntoView({ block: 'center' }); }, 60);
     });
@@ -482,14 +481,12 @@ async function renderLearn(v) {
   function paintFocus() {
     const ds = s.difficulties.filter(d => !d.done);
     const steps = s.aiPlan ? s.aiPlan.steps.filter(x => x.state !== 'never' && /专项/.test(x.stage || '')) : [];
-    const weak = lines.filter(l => (s.lineState[String(l.i)] || {}).plays >= 4 && !((s.lineState[String(l.i)] || {}).takes > 0)).slice(0, 5);
     $('lBody').innerHTML = `
       <div class="card"><h3 class="ct">难点清单 <span class="muted">${ds.length} 个待解决</span></h3>
         ${ds.length ? ds.map(d => `<div class="item"><button class="check" data-done="${d.id}" aria-label="标记解决"></button><div class="grow">${esc(d.text)}${d.tip ? `<span class="when">提示：${esc(d.tip)}</span>` : ''}</div>${d.line >= 1 && d.line <= N ? `<button class="mini-btn" data-loop="${d.line - 1}">循环练</button>` : ''}</div>`).join('') : '<p class="muted" style="margin:0">还没有难点。逐句学习时觉得哪句难，点「记为难点」就会出现在这里。</p>'}
         <div class="add-line"><input id="fdIn" maxlength="80" placeholder="记一个难点，例如：副歌高音"><button class="btn btn-soft" id="fdAdd" style="min-height:50px;padding:0 18px">添加</button></div>
       </div>
       ${steps.length ? `<div class="card"><h3 class="ct">学习方案里的专项练习</h3>${steps.map(x => `<div class="item"><div class="grow"><b>${esc(x.title)}</b><span class="when">${x.minutes ? x.minutes + ' 分钟 · ' : ''}${esc(x.how)}</span></div>${x.lines && x.lines.length && x.lines[0] <= N ? `<button class="mini-btn" data-loop="${x.lines[0] - 1}">去练</button>` : ''}</div>`).join('')}</div>` : ''}
-      ${weak.length ? `<div class="card"><h3 class="ct">听了很多遍、还没录过的句子</h3>${weak.map(l => `<div class="item"><div class="grow">第 ${l.i + 1} 句 · ${esc(l.t)}</div><button class="mini-btn" data-goline="${l.i}">去录</button></div>`).join('')}</div>` : ''}
       <div class="card"><h3 class="ct">AI 针对性指导</h3><p class="muted" style="margin:0 0 12px">把你遇到的问题（例如「高音发紧」「气不够」）问 AI，乐知会带上这首歌的资料和你的难点。</p>
         <a class="btn btn-soft" href="#/ai-new/qa?song=${encodeURIComponent(s.id)}">问 AI</a>${s.aiPlan ? '' : ` <a class="btn btn-ghost" href="#/ai-new/study_plan?song=${encodeURIComponent(s.id)}" style="margin-left:6px">生成学习方案</a>`}</div>`;
     v.querySelectorAll('[data-loop]').forEach(b => b.onclick = () => { P.loop = true; LS.set('learn.loop', true); go('line', +b.dataset.loop); toast('已打开单句循环'); });
