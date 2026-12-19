@@ -32,7 +32,7 @@ function buildPrompt(task, song, opt) {
     '你听不到任何音频，也没有听过用户的演唱，不要假装听过，不要评价用户唱得好不好。',
     '拿不准的内容必须把对应的 "uncertain" 设为 true，或写进 "uncertain" 列表，不要装作确定。',
     '不打分、不排名、不贴标签，不制造压力。涉及嗓子不适、疼痛时，提醒先休息、必要时就医。',
-    '只输出一个 JSON 对象，不要任何解释文字，不要 Markdown，不要 ```代码块```。字段名保持英文，内容用中文。',
+    '只输出一个 JSON 对象，不要任何解释文字，不要 Markdown，不要 ```代码块```。字段名保持英文，内容用中文。JSON 的引号、冒号、逗号一律用英文半角符号；内容里要引用词语请用「」，不要用双引号。',
     `"lezhi"、"v"、"request_id" 三个字段必须原样照抄（request_id = "${reqId}"）。`
   ];
   const ctx = {};
@@ -114,16 +114,46 @@ function buildPrompt(task, song, opt) {
 }
 
 /* 解析外部 AI 返回 */
+/* 宽松解析 AI 回答：兼容聊天软件复制时带来的 Markdown 转义（\[ \] \_ 等）、中文引号、全角标点、不换行空格、
+ * 字符串里没转义的引号和换行、末尾多余逗号 */
+function repairJSON(t) {
+  t = t.replace(/\\([\[\]_*#>+\-.!(){}~`|])/g, '$1');
+  let out = '', inStr = false;
+  const nextSig = k => { while (k < t.length && /\s/.test(t[k])) k++; return t[k]; };
+  for (let k = 0; k < t.length; k++) {
+    let c = t[k];
+    if (!inStr) {
+      if (c === '"' || c === '“' || c === '”' || c === '＂') { inStr = true; out += '"'; continue; }
+      if (c === '：') c = ':'; else if (c === '，') c = ','; else if (c === '\u00a0' || c === '\u3000' || c === '\u200b' || c === '\ufeff') c = ' ';
+      out += c; continue;
+    }
+    if (c === '\\') { const d = t[k + 1]; if (d && '"\\/bfnrtu'.includes(d)) { out += c + d; k++; } else out += '\\\\'; continue; }
+    if (c === '\n') { out += '\\n'; continue; }
+    if (c === '\r' || c === '\t') { out += ' '; continue; }
+    if (c === '"' || c === '”' || c === '＂') {
+      const n = nextSig(k + 1);
+      if (n === undefined || n === ',' || n === ':' || n === '}' || n === ']' || n === '，' || n === '：') { inStr = false; out += '"'; }
+      else out += c === '"' || c === '＂' ? '\\"' : c;
+      continue;
+    }
+    out += c;
+  }
+  return out.replace(/,\s*([}\]])/g, '$1');
+}
 function parseAIJSON(raw) {
   let t = (raw || '').trim();
   if (!t) throw new Error('还没有粘贴内容');
-  t = t.replace(/^```[a-zA-Z]*\s*/m, '').replace(/```\s*$/m, '');
+  t = t.replace(/```[a-zA-Z]*/g, '');
   const a = t.indexOf('{'), b = t.lastIndexOf('}');
   if (a < 0 || b < a) throw new Error('没有找到 JSON 内容。请确认复制的是 AI 的完整回答');
-  t = t.slice(a, b + 1).replace(/[“”]/g, m => m === '“' || m === '”' ? '"' : m);
+  t = t.slice(a, b + 1);
   let obj;
   try { obj = JSON.parse(t); } catch (e) {
-    try { obj = JSON.parse(t.replace(/,\s*([}\]])/g, '$1')); } catch (e2) { throw new Error('格式不完整，可能复制少了一部分。可以让 AI「只输出完整的 JSON」再试'); }
+    try { obj = JSON.parse(repairJSON(t)); }
+    catch (e2) {
+      const open = (t.match(/[{[]/g) || []).length, close = (t.match(/[}\]]/g) || []).length;
+      throw new Error(open > close ? '内容不完整，像是少复制了结尾。请用 AI 回答下方的「复制」按钮复制全部，或让 AI「只输出完整的 JSON」再试' : '有些格式乐知没能读懂。可以让 AI「只输出一个标准 JSON，不要 Markdown」再试');
+    }
   }
   if (!obj || typeof obj !== 'object') throw new Error('内容不是 JSON 对象');
   if (!AI_TASKS[obj.lezhi] && obj.lezhi !== 'lyrics' && obj.lezhi !== 'chords') throw new Error('这不是乐知需要的结果（缺少 lezhi 字段）');
@@ -484,7 +514,7 @@ function buildLyricsPrompt(info) {
     '3. 每行一句，按演唱时的自然断句分行；按主歌、副歌、桥段等分段；重复演唱的段落照实写出，不要写「重复副歌」这类省略说明。',
     '4. 去掉作词作曲、演唱者、时间标记 [00:12]、广告、网址等非歌词内容；不要标拼音和注释。',
     '5. 拿不准的句子原样写进 uncertain_lines。',
-    '6. 只输出一个 JSON 对象，不要任何解释文字，不要 Markdown，不要代码块。',
+    '6. 只输出一个 JSON 对象，不要任何解释文字，不要 Markdown，不要代码块。引号、冒号、逗号用英文半角；内容里引用词语用「」。',
     '',
     '【输出格式】', JSON.stringify(schema, null, 2)
   ].join('\n');
@@ -511,7 +541,7 @@ function buildChordsPrompt(info) {
     '3. 和弦用标准写法（C、Am、G7、F/G、Bm7-5 等），按段落整理；每一段写和弦进行，能对应到歌词句子的就逐句写出。',
     '4. 写清楚这份和弦谱是什么调、有没有变调夹，不要自行移调。',
     '5. 拿不准的和弦或段落写进 uncertain。',
-    '6. 只输出一个 JSON 对象，不要任何解释文字，不要 Markdown，不要代码块。',
+    '6. 只输出一个 JSON 对象，不要任何解释文字，不要 Markdown，不要代码块。引号、冒号、逗号用英文半角；内容里引用词语用「」。',
     '',
     '【输出格式】', JSON.stringify(schema, null, 2)
   ].join('\n');
