@@ -96,7 +96,6 @@ function homeMove(id){
 async function quickToggle(id){
   const t = byId('tasks', id); if (!t) return;
   if (t.status === 'done') return act(() => undoTask(t), '已撤销完成');
-  if (t.type === 'learn') return openLearn(t);
   const dep = depsUnfinished(t); if (dep.length) toast('提醒：前置任务「' + dep[0].title + '」还没完成');
   act(() => completeTask(t), '已完成 ✓');
 }
